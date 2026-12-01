@@ -90,6 +90,21 @@ export const SOURCES: DataSource[] = [
     notes:
       "API 必須帶會員 API Key；未設定金鑰時不會同步。來源沒有紀錄 ID，且有少數紀錄的名稱、單位、發布單位、公告年份相同而數值不同，這些紀錄僅供查詢。這是產品碳足跡係數，不代表適合直接用於組織溫室氣體盤查。",
   },
+  {
+    id: "moenv-carbon-fee",
+    organization: "環境部",
+    dataset_code: null,
+    dataset_name: "碳費收費辦法與碳費徵收費率",
+    official_url: "https://www.cca.gov.tw/affairs/carbon-fee-fund/2301.html",
+    api_url: null,
+    license: "著作權法第9條（法令、公文不得為著作權之標的）",
+    license_note: "收費辦法是法規命令，費率是環境部公告，依著作權法第 9 條第 1 項第 1 款不得為著作權之標的。",
+    update_frequency: "費率每兩年檢討",
+    ingestion: "reviewed_import",
+    status: "active",
+    notes:
+      "不是排放係數，沒有係數可查。用於 calculate_carbon_fee：費率、K值與高碳洩漏調整係數寫在 reviewed.ts 的 CARBON_FEE_RATES 與 CARBON_FEE_REGULATION。高碳洩漏各期的起訖年條文沒有定義，由使用者指定。",
+  },
 ];
 
 const ELEC_PDF = (menu: number, file: number) =>
@@ -104,6 +119,8 @@ export const DOCUMENTS: SourceDocument[] = [
   { id: "twc-water-page", source_id: "twc-water", title: "台灣自來水公司每度用水CO2排放量", url: "https://www.water.gov.tw/opendata/sale3.csv", published_date: "2026-09-08", document_ref: null, sha256: null, format: "csv", reviewed_at: REVIEWED_AT, notes: "發布日期為官方說明頁面標示的日期。" },
   { id: "tpe-water-csv", source_id: "tpe-water", title: "臺北市每度水排放二氧化碳(CO2)約當量", url: "https://data.taipei/api/dataset/a7ef99ef-21a3-4806-a264-512ff9ffcd6c/resource/52de4b17-234c-44f5-9312-245381f9d9f3/download", published_date: null, document_ref: null, sha256: null, format: "csv", reviewed_at: REVIEWED_AT, notes: null },
   { id: "moenv-ghg-1130205", source_id: "moenv-ghg-factors", title: "113年2月5日公告溫室氣體排放係數", url: "https://ghgregistry.moenv.gov.tw/upload/Tools/AI/113年2月5日公告溫室氣體排放係數.ods", published_date: "2024-02-05", document_ref: "環部授氣字第1139101231號", sha256: "085fe962e158078e5b3383568b4eeeda0466373ae2d0f62f7870efa0a0dcd0b0", format: "ods", reviewed_at: REVIEWED_AT, notes: "數值已與同一公告的 PDF（sha256 f809a27150c014e1cb3bde3133cc433a8be5fe1f14105e63903970540ba9d623）抽核一致。" },
+  { id: "moenv-carbon-fee-rate-1139111514", source_id: "moenv-carbon-fee", title: "環境部公告：訂定「碳費徵收費率」", url: "https://service.cca.gov.tw/File/Get/cca/zh-tw/sDwuJfHZpCtzBS9", published_date: "2024-10-21", document_ref: "環部氣字第1139111514號", sha256: "efb6ab84ba02e8ad388044a0fb10647c9d787f55fda59d939ac41da819376216", format: "pdf", reviewed_at: "2026-12-02", notes: "行政院公報第030卷第196期。PDF 的文字層是亂碼，數值依頁面影像逐字核對。自 2025-01-01 生效。" },
+  { id: "moenv-carbon-fee-regulation", source_id: "moenv-carbon-fee", title: "碳費收費辦法", url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=O0020139", published_date: "2024-08-29", document_ref: "環部氣字第1139109435號", sha256: null, format: "html", reviewed_at: "2026-12-02", notes: "最近一次修正：2026-09-01，環部氣字第1159110565號（修正第 9 條、新增第 3 條之 1）。本服務用到第 3、5、6 條。" },
 ];
 
 // ---------------------------------------------------------------- 電力

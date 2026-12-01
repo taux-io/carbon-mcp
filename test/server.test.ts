@@ -67,11 +67,11 @@ describe.each<Era>(["legacy", "modern"])("MCP (%s protocol)", (era) => {
     });
   }
 
-  it("lists all thirteen tools as read-only, each with an input schema", async () => {
+  it("lists all fourteen tools as read-only, each with an input schema", async () => {
     const r = await rpc("tools/list");
     const tools = r.result.tools as { name: string; inputSchema: unknown; annotations: { readOnlyHint: boolean } }[];
     expect(tools.map((t) => t.name).sort()).toEqual(TOOLS.map((t) => t.name).sort());
-    expect(tools.length).toBe(13);
+    expect(tools.length).toBe(14);
     expect(tools.every((t) => t.annotations.readOnlyHint && t.inputSchema)).toBe(true);
   });
 
@@ -171,7 +171,9 @@ describe.each<Era>(["legacy", "modern"])("MCP (%s protocol)", (era) => {
     const versions = await call("list_factor_versions", { factor_id: "twc-water-2025" });
     expect(versions.data.versions.length).toBe(1);
     const sources = await call("list_data_sources");
-    expect(sources.data.sources.length).toBe(5);
+    expect(sources.data.sources.length).toBe(6);
+    const fee = sources.data.sources.find((s: { id: string }) => s.id === "moenv-carbon-fee");
+    expect([fee.factor_count, fee.license]).toEqual([0, "著作權法第9條（法令、公文不得為著作權之標的）"]);
     const status = await call("check_factor_updates");
     expect(status.data.note).toContain("無法觸發寫入");
     const method = await call("get_methodology", { topic: "fuel_combustion" });
@@ -418,6 +420,35 @@ describe("MCP transport guards", () => {
     const env = { DB: db, RATE_LIMITER: { limit: async () => ({ success: false }) } };
     expect((await send(mcpRequest("legacy", "tools/list", {}), env)).status).toBe(429);
     expect((await send(new Request("https://carbon.taux.io/api/v1/sources"), env)).status).toBe(429);
+  });
+});
+
+describe("calculate_carbon_fee", () => {
+  const call = async (args: Record<string, unknown>) => {
+    const payload = await readPayload(await send(mcpRequest("modern", "tools/call", { name: "calculate_carbon_fee", arguments: args })));
+    if (payload.error) throw new Error(JSON.stringify(payload.error));
+    return { isError: payload.result.isError === true, data: JSON.parse(payload.result.content[0].text) };
+  };
+
+  it("estimates the fee through MCP and cites the notice", async () => {
+    const r = await call({ annual_emissions_t: 30000, emission_year: 2025, rate_type: "general" });
+    expect(r.isError).toBe(false);
+    expect(r.data.fee_twd).toBe("1500000");
+    expect(r.data.basis.rate_document.ref).toBe("環部氣字第1139111514號");
+  });
+
+  it("returns isError for a year before the first notice", async () => {
+    const r = await call({ annual_emissions_t: 30000, emission_year: 2024, rate_type: "general" });
+    expect(r.isError).toBe(true);
+    expect(r.data.error.code).toBe("fee_year_not_covered");
+  });
+
+  it("gives the same result over REST, and 400 for a period the regulation does not define", async () => {
+    const res = await post("/api/v1/carbon-fee", { annual_emissions_t: "30000", emission_year: 2025, rate_type: "preferential_a", high_carbon_leakage_period: 1 });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { fee_twd: string }).fee_twd).toBe("300000");
+    expect((await post("/api/v1/carbon-fee", { annual_emissions_t: 30000, emission_year: 2025, rate_type: "general", high_carbon_leakage_period: 4 })).status).toBe(400);
+    expect((await get("/api/v1/carbon-fee")).status).toBe(405);
   });
 });
 

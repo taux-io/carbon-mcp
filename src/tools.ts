@@ -8,7 +8,7 @@
 import { z } from "zod";
 
 import {
-  calculateAny, calculateBatch, compareEmissions, electricity, factorDetail, factorVersions, listDataSources,
+  calculateAny, calculateBatch, calculateCarbonFee, compareEmissions, electricity, factorDetail, factorVersions, listDataSources,
   MAX_BATCH, MAX_BLEND_COMPONENTS, methodology, METHODOLOGY_TOPICS, ping, search, updateStatus, USAGE_TYPES,
 } from "./service";
 import { REFRIGERATION_EQUIPMENT, type RefrigerationEquipment } from "./data/reviewed";
@@ -135,6 +135,21 @@ export const compareShape = {
   comparison: calcOrBlendSchema.describe("比較對象（例如今年）。用 factor_id 或 refrigerant_blend 擇一。"),
 };
 
+/** 碳費試算的參數。calculate_carbon_fee 與 REST 共用。 */
+export const carbonFeeShape = {
+  annual_emissions_t: z
+    .union([z.number(), z.string()])
+    .describe('全廠（場）直接排放與使用電力間接排放的年排放量合計，公噸 CO2e。可用數字或十進位字串，例如 30000 或 "30000.125"。'),
+  emission_year: z.number().int().min(1990).max(2100).describe("排放量所屬的年度（西元），例如 2025。2025 年的排放量於 2026 年 5 月底前繳費。"),
+  rate_type: z
+    .enum(["general", "preferential_a", "preferential_b"])
+    .describe("費率種類：general 一般費率；preferential_a 優惠費率 A（核定自主減量計畫且符合行業別指定削減率）；preferential_b 優惠費率 B（核定自主減量計畫且符合技術標竿指定削減率）。請向使用者確認，勿自行假設。"),
+  high_carbon_leakage_period: z
+    .union([z.literal(1), z.literal(2), z.literal(3)])
+    .optional()
+    .describe("經認定為高碳洩漏風險時的期別（1、2、3，係數 0.2、0.4、0.6）。條文沒有定義各期的起訖年，請由使用者指定；不是高碳洩漏風險就不要給。"),
+};
+
 export interface ToolContext {
   db: D1Database;
   now: Date;
@@ -247,6 +262,15 @@ export const TOOLS: ToolDef[] = [
     summary: { zh: "比較兩筆排放量，區分活動量與係數的影響。", en: "Compare two results, separating activity and factor effects.", ja: "2件の排出量を比較し、活動量と係数の影響を分けて示します。" },
     shape: compareShape,
     run: (a, { db, now }) => compareEmissions(db, toAnyRequest(a.baseline), toAnyRequest(a.comparison), now),
+  }),
+  def({
+    name: "calculate_carbon_fee",
+    title: "Calculate carbon fee",
+    description:
+      "Estimate Taiwan's carbon fee under the Carbon Fee Collection Regulations (Art. 3, 5, 6) and the Ministry of Environment rate notice: (annual emissions − K) × adjustment coefficient, rounded as the regulation requires, × the rate (general 300, preferential A 50, preferential B 100 TWD per tonne CO2e). Below 25,000 t CO2e the business is not covered and no fee is given. K is 25,000 t, or zero for a high carbon leakage business, whose coefficient is 0.2, 0.4 or 0.6 by period; the user must state the period and the rate type, because both depend on approvals the service cannot verify. Offsets and reduction credits (Art. 7 to 11) are not deducted. 依《碳費收費辦法》第 3、5、6 條與環境部碳費徵收費率公告試算碳費：（年排放量 − K值）× 排放量調整係數值，依條文進位後乘以費率（一般 300、優惠 A 50、優惠 B 100 元/公噸 CO2e）。年排放量未達 25,000 公噸 CO2e 不是徵收對象，不給金額。K值為 25,000 公噸，高碳洩漏風險事業為零，其調整係數依期別為 0.2、0.4、0.6；期別與費率種類取決於本服務無法查證的核定，必須由使用者指定。未扣除第 7 至 11 條的增量抵換與減量額度。",
+    summary: { zh: "依碳費收費辦法與費率公告試算碳費。", en: "Estimate Taiwan's carbon fee from the official regulation and rates.", ja: "炭素費徴収規則と公告料率に基づき炭素費を試算します。" },
+    shape: carbonFeeShape,
+    run: (a, { now }) => calculateCarbonFee(a, now),
   }),
   def({
     name: "list_factor_versions",

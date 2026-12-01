@@ -52,6 +52,8 @@ export async function importReviewed(db: D1Database, now: () => Date = () => new
   const out: Record<string, JobOutcome> = {};
   for (const source of SOURCES.filter((s) => s.ingestion === "reviewed_import")) {
     const factors = FACTORS.filter((f) => f.source_id === source.id);
+    // 碳費這類來源只提供參數（寫在 reviewed.ts），沒有係數；記一筆「0 筆成功」的匯入工作會讓人誤以為資料不見了。
+    if (factors.length === 0) continue;
     out[source.id] = await withJob(db, source.id, "reviewed_import", now, async () => {
       const r = await upsertFactors(db, factors, "審核後匯入", now());
       return { status: "success", records_ok: factors.length, records_changed: r.inserted + r.updated, source_version: `reviewed ${DOCUMENTS[0].reviewed_at}` };

@@ -167,7 +167,7 @@ No account, no cookies and no analytics. The service does not log or store what 
 
 ## 5. 工具清單
 
-共 13 個工具，全部標示為唯讀（`readOnlyHint: true`、`destructiveHint: false`）。
+共 14 個工具，全部標示為唯讀（`readOnlyHint: true`、`destructiveHint: false`）。
 
 | 工具名稱 | 英文說明 | 中文說明 |
 |---|---|---|
@@ -181,6 +181,7 @@ No account, no cookies and no analytics. The service does not log or store what 
 | `calculate_batch` | Calculate several activities; totals only when compatible. | 批次計算多筆活動，條件相容時才給合計。 |
 | `build_inventory` | Calculate activities and summarise them by Scope 1, 2 and 3. | 計算多筆活動並依範疇一、二、三彙整成清冊。 |
 | `compare_emissions` | Compare two results, separating activity and factor effects. | 比較兩筆排放量，區分活動量與係數的影響。 |
+| `calculate_carbon_fee` | Estimate Taiwan's carbon fee from the official regulation and rates. | 依碳費收費辦法與費率公告試算碳費。 |
 | `list_factor_versions` | List a factor's version history. | 列出係數的歷史版本。 |
 | `check_factor_updates` | Show each source's sync and update status. | 查看各資料來源的同步與更新狀態。 |
 | `get_methodology` | Explain the methods, scope and data limits. | 說明計算方法、適用範圍與資料限制。 |
@@ -198,6 +199,7 @@ calculate_emissions - Calculate emissions for one activity with an official fact
 calculate_batch - Calculate several activities; totals only when compatible.
 build_inventory - Calculate activities and summarise them by Scope 1, 2 and 3.
 compare_emissions - Compare two results, separating activity and factor effects.
+calculate_carbon_fee - Estimate Taiwan's carbon fee from the official regulation and rates.
 list_factor_versions - List a factor's version history.
 check_factor_updates - Show each source's sync and update status.
 get_methodology - Explain the methods, scope and data limits.

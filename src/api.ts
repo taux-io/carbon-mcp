@@ -5,11 +5,11 @@
 import { z } from "zod";
 
 import {
-  calculateAny, calculateBatch, electricity, factorDetail, factorVersions, listDataSources, search, updateStatus,
+  calculateAny, calculateBatch, calculateCarbonFee, electricity, factorDetail, factorVersions, listDataSources, search, updateStatus,
 } from "./service";
 import { buildInventory } from "./inventory";
 import { matchActivity } from "./match";
-import { batchShape, calcOrBlendSchema, electricityShape, inventoryShape, matchShape, searchShape, toAnyRequest, toInventoryItem } from "./tools";
+import { batchShape, calcOrBlendSchema, carbonFeeShape, electricityShape, inventoryShape, matchShape, searchShape, toAnyRequest, toInventoryItem } from "./tools";
 
 /** 瀏覽器端的跨來源呼叫只開給自己的網站與本機開發；伺服器對伺服器的呼叫不受 CORS 影響。 */
 const ALLOWED_ORIGINS = new Set(["https://carbon.taux.io", "http://localhost:8787", "http://127.0.0.1:8787"]);
@@ -36,6 +36,8 @@ const STATUS_BY_CODE: Record<string, number> = {
   invalid_request: 400,
   invalid_quantity: 400,
   invalid_composition: 400,
+  invalid_rate_type: 400,
+  invalid_period: 400,
   method_not_allowed: 405,
   payload_too_large: 413,
   data_not_loaded: 503,
@@ -147,7 +149,14 @@ async function route(request: Request, url: URL, db: D1Database, now: Date): Pro
     return isFailure(p) ? p : buildInventory(db, p.items.map(toInventoryItem), p.inventory_year, now);
   }
 
-  const known = ["/api/v1/sources", "/api/v1/status", "/api/v1/factors", "/api/v1/electricity", "/api/v1/match", "/api/v1/calculate", "/api/v1/calculate/batch", "/api/v1/inventory"];
+  if (path === "/api/v1/carbon-fee" && post) {
+    const body = await jsonBody(request);
+    if (isFailure(body)) return body;
+    const p = parse(z.object(carbonFeeShape), body);
+    return isFailure(p) ? p : calculateCarbonFee(p, now);
+  }
+
+  const known = ["/api/v1/carbon-fee", "/api/v1/sources", "/api/v1/status", "/api/v1/factors", "/api/v1/electricity", "/api/v1/match", "/api/v1/calculate", "/api/v1/calculate/batch", "/api/v1/inventory"];
   if (known.includes(path) || one) return failure("method_not_allowed", "這個路徑不支援此 HTTP 方法。");
   return failure("not_found", "沒有這個 API 路徑。文件見 /api/docs。");
 }

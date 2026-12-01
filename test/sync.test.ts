@@ -35,6 +35,11 @@ describe("reviewed import", () => {
     expect((await source("moea-electricity")).last_success_at).toBe(NOW().toISOString());
   });
 
+  it("records no import job for a source that has parameters but no factors", async () => {
+    expect(Object.keys(await importReviewed(db, NOW))).not.toContain("moenv-carbon-fee");
+    expect((await source("moenv-carbon-fee")).factor_count).toBe(0);
+  });
+
   it("changes nothing when run again", async () => {
     const again = await importReviewed(db, () => new Date("2027-01-01T00:00:00Z"));
     expect(Object.values(again).map((o) => o.records_changed)).toEqual([0, 0, 0, 0]);

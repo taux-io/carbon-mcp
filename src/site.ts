@@ -1013,6 +1013,12 @@ const ROUTES: Route[] = [
     summary: "計算多筆活動並依範疇一、二、三彙整成清冊，附各範疇小計與範疇一加二合計。",
     params: `JSON：{ "inventory_year"?: 2025, "items": [...] }，每筆同 /api/v1/calculate，另可帶 label 與 scope（1、2、3），最多 ${MAX_BATCH} 筆`,
   },
+  {
+    method: "POST",
+    path: "/api/v1/carbon-fee",
+    summary: "依碳費收費辦法與費率公告試算碳費。未達 25,000 公噸 CO2e 回答不是徵收對象。",
+    params: "JSON：annual_emissions_t、emission_year、rate_type（general、preferential_a、preferential_b）、high_carbon_leakage_period（選填：1、2、3）",
+  },
   { method: "GET", path: "/api/v1/status", summary: "各來源的同步狀態。", params: "無" },
   { method: "GET", path: "/health", summary: "服務健康檢查。", params: "無" },
 ];

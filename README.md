@@ -38,7 +38,7 @@ claude mcp add --transport http carbon https://carbon.taux.io/mcp
 
 ## MCP 工具
 
-`ping`、`list_data_sources`、`search_emission_factors`、`match_activity`、`get_emission_factor`、`get_electricity_factor`、`calculate_emissions`、`calculate_batch`、`build_inventory`、`compare_emissions`、`list_factor_versions`、`check_factor_updates`、`get_methodology`。
+`ping`、`list_data_sources`、`search_emission_factors`、`match_activity`、`get_emission_factor`、`get_electricity_factor`、`calculate_emissions`、`calculate_batch`、`build_inventory`、`compare_emissions`、`calculate_carbon_fee`、`list_factor_versions`、`check_factor_updates`、`get_methodology`。
 
 定義在 [`src/tools.ts`](src/tools.ts)；參數說明在 `/tools`。
 
@@ -121,7 +121,7 @@ npm run dry-run                       # 確認 Worker 能 bundle
 
 已完成：
 
-- Worker、MCP Server（13 個工具，無狀態，兩個協定版本）、REST API、D1 schema 與 migration。
+- Worker、MCP Server（14 個工具，無狀態，兩個協定版本）、REST API、D1 schema 與 migration。
 - 精確十進位計算引擎：單位檢查、年度規則、燃料熱值路徑、批次合計條件、比較拆解。
 - 係數版本管理：內容改變時保留舊版本，可用 `factor_id` 加 `factor_version` 重現過去的計算。
 - 資料同步：已審核資料匯入、能源署 CSV 交叉檢查、`CFP_P_02` 同步程式與異常防護。
