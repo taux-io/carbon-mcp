@@ -115,3 +115,29 @@ export interface StoredFactor extends Factor {
   retrieved_at: string;
   content_hash: string;
 }
+
+/** 碳費徵收費率公告。費率改變時新增一筆，舊的保留，過去年度的試算才能重現。 */
+export interface CarbonFeeRate {
+  id: string;
+  /** 公告主旨寫的生效日（ISO）。 */
+  effective_from: string;
+  /** 適用的第一個排放年度。依《碳費收費辦法》第 4 條推論，條文沒有明寫「排放年度」。 */
+  first_emission_year: number;
+  unit: string;
+  general: string;
+  preferential_a: string;
+  preferential_b: string;
+  document: { ref: string; published_date: string; gazette: string; url: string };
+}
+
+/** 《碳費收費辦法》第 3、5、6 條的參數。 */
+export interface CarbonFeeRegulation {
+  version_date: string;
+  version_ref: string;
+  url: string;
+  coverage_threshold_t: string;
+  k_value_t: string;
+  k_value_high_leakage_t: string;
+  adjustment_by_period: Readonly<Record<1 | 2 | 3, string>>;
+  adjustment_not_high_leakage: string;
+}

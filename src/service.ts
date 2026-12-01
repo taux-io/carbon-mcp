@@ -6,8 +6,10 @@ import Big from "big.js";
 
 import pkg from "../package.json";
 import {
-  calculate, compare, DISCLAIMER, interpret, parseDecimal, totalOf, type CalcError, type CalcInput, type CalcResult, type Comparison,
+  calculate, carbonFee, compare, DISCLAIMER, interpret, parseDecimal, totalOf, type CalcError, type CalcInput, type CalcResult,
+  type CarbonFeeInput, type Comparison,
 } from "./engine";
+import { CARBON_FEE_RATES, CARBON_FEE_REGULATION } from "./data/reviewed";
 import {
   availableYears, documentsFor, electricityFactors, getFactor, getFactorVersion, latestJobs, listSources,
   listVersions, MAX_LIMIT, searchFactors, type SearchParams,
@@ -554,4 +556,14 @@ export function methodology(topic?: MethodologyTopic) {
     ],
     attribution: ATTRIBUTION,
   };
+}
+
+/** 法令與公文不得為著作權之標的（著作權法第 9 條第 1 項第 1 款），所以碳費的來源不適用政府資料開放授權條款的顯名。 */
+export const CARBON_FEE_ATTRIBUTION =
+  "資料來源：環境部《碳費收費辦法》與碳費徵收費率公告（依著作權法第 9 條，法令與公文不得為著作權之標的）；本服務為非官方整理。";
+
+/** 碳費試算：用已審核的費率公告與收費辦法參數。 */
+export function calculateCarbonFee(input: CarbonFeeInput, now: Date) {
+  const r = carbonFee(input, CARBON_FEE_RATES, CARBON_FEE_REGULATION, now);
+  return r.ok ? { ...r, attribution: CARBON_FEE_ATTRIBUTION, disclaimer: DISCLAIMER } : r;
 }

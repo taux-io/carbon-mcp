@@ -9,7 +9,7 @@
  * - 只寫在官方頁面／檔案上觀察到的事實。推論的日期一律 null。
  * - 查證日期：2026-11-13。
  */
-import type { DataSource, Factor, SourceDocument } from "../types";
+import type { CarbonFeeRate, CarbonFeeRegulation, DataSource, Factor, SourceDocument } from "../types";
 
 const REVIEWED_AT = "2026-11-13";
 const OGDL = "政府資料開放授權條款－第1版";
@@ -572,3 +572,41 @@ export const GWP_AR5 = { CO2: "1", CH4: "28", N2O: "265" } as const;
 
 /** 盤查作業指引 113 年版：1 kcal = 4.1868 × 10⁻⁹ TJ。 */
 export const TJ_PER_KCAL = "0.0000000041868";
+
+/**
+ * 碳費徵收費率（查證日期：2026-12-02）。數值照行政院公報影像逐字抄錄；公告 PDF 的文字層是亂碼。
+ * 費率每兩年檢討：115 年 11 月 2 日的審議會討論了調整方案但沒有決議，費率沒有變。
+ * 改費率時新增一筆並寫上新的生效日，不改舊的那筆。
+ */
+export const CARBON_FEE_RATES: readonly CarbonFeeRate[] = [
+  {
+    id: "carbon-fee-rate-1139111514",
+    effective_from: "2025-01-01",
+    first_emission_year: 2025,
+    unit: "新臺幣元/公噸二氧化碳當量",
+    general: "300",
+    preferential_a: "50",
+    preferential_b: "100",
+    document: {
+      ref: "環部氣字第1139111514號",
+      published_date: "2024-10-21",
+      gazette: "行政院公報 第030卷第196期",
+      url: "https://service.cca.gov.tw/File/Get/cca/zh-tw/sDwuJfHZpCtzBS9",
+    },
+  },
+];
+
+/**
+ * 《碳費收費辦法》（查證日期：2026-12-02）。115 年 9 月 1 日的修正改的是第 9 條、新增第 3 條之 1，
+ * 這裡用到的第 3、5、6 條沒有變。第 6 條沒有定義第一至第三期的起訖年，所以期別由使用者指定。
+ */
+export const CARBON_FEE_REGULATION: CarbonFeeRegulation = {
+  version_date: "2026-09-01",
+  version_ref: "環部氣字第1159110565號",
+  url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=O0020139",
+  coverage_threshold_t: "25000",
+  k_value_t: "25000",
+  k_value_high_leakage_t: "0",
+  adjustment_by_period: { 1: "0.2", 2: "0.4", 3: "0.6" },
+  adjustment_not_high_leakage: "1",
+};

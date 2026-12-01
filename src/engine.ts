@@ -9,7 +9,7 @@
 import Big from "big.js";
 
 import { GWP_AR5, REFRIGERATION_EQUIPMENT, TJ_PER_KCAL, type RefrigerationEquipment } from "./data/reviewed";
-import type { Gas, StoredFactor } from "./types";
+import type { CarbonFeeRate, CarbonFeeRegulation, Gas, StoredFactor } from "./types";
 import { convert, resolveUnit, UnitError } from "./units";
 
 export const DISCLAIMER =
@@ -490,5 +490,146 @@ export function compare(baseline: CalcResult, comparison: CalcResult): Compariso
     method_change_reasons: reasons,
     decomposition,
     interpretation: interpret(methodChanged, decomposition),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 碳費試算（《碳費收費辦法》第 3 至 6 條）。費率與參數由呼叫端傳入（reviewed.ts），這裡不寫死任何數值。
+// 第 7 至 11 條的增量抵換與減量額度扣除不在範圍內。
+
+export type CarbonFeeRateType = "general" | "preferential_a" | "preferential_b";
+export type LeakagePeriod = 1 | 2 | 3;
+
+export interface CarbonFeeInput {
+  /** 全廠（場）直接排放與使用電力間接排放的年排放量合計，公噸 CO2e。 */
+  annual_emissions_t: string | number;
+  /** 排放量所屬的年度（西元）。 */
+  emission_year: number;
+  rate_type: CarbonFeeRateType;
+  /** 經認定為高碳洩漏風險時的期別。不給就是非高碳洩漏風險（係數 1）。 */
+  high_carbon_leakage_period?: LeakagePeriod;
+}
+
+export interface CarbonFeeError {
+  ok: false;
+  error: {
+    code: "invalid_quantity" | "invalid_rate_type" | "invalid_period" | "fee_year_not_covered";
+    message: string;
+    details?: Record<string, unknown>;
+  };
+}
+
+export interface CarbonFeeResult {
+  ok: true;
+  covered: boolean;
+  /** 未達徵收門檻時說明原因。 */
+  message: string | null;
+  emission_year: number;
+  annual_emissions_t: string;
+  k_value_t: string | null;
+  adjustment_coefficient: string | null;
+  /** 第 5 條第 4 項：四捨五入取至小數點後第三位。 */
+  chargeable_emissions_t: string | null;
+  rate: { type: CarbonFeeRateType; value: string; unit: string };
+  /** 第 5 條第 4 項：取至整數，小數點後無條件捨去。未達門檻時為 null，不是 0。 */
+  fee_twd: string | null;
+  /** 第 4 條：次年五月底前繳納。 */
+  payment_deadline: string;
+  formula: string;
+  declared_conditions: string[];
+  inferences: string[];
+  notes: string[];
+  basis: {
+    rate_document: CarbonFeeRate["document"] & { effective_from: string };
+    regulation: { version_date: string; version_ref: string; url: string };
+  };
+}
+
+const RATE_TYPES: readonly CarbonFeeRateType[] = ["general", "preferential_a", "preferential_b"];
+const RATE_NAMES: Record<CarbonFeeRateType, string> = { general: "一般費率", preferential_a: "優惠費率 A", preferential_b: "優惠費率 B" };
+const RATE_CONDITIONS: Record<CarbonFeeRateType, string | null> = {
+  general: null,
+  preferential_a: "實施中央主管機關核定之自主減量計畫，且符合「徵收對象溫室氣體減量指定目標」公告附表一、行業別指定削減率（碳費徵收費率公告事項三（一））。",
+  preferential_b: "實施中央主管機關核定之自主減量計畫，且符合「徵收對象溫室氣體減量指定目標」公告附表二、技術標竿指定削減率（碳費徵收費率公告事項三（二））。",
+};
+
+const feeError = (code: CarbonFeeError["error"]["code"], message: string, details?: Record<string, unknown>): CarbonFeeError => ({
+  ok: false,
+  error: { code, message, ...(details ? { details } : {}) },
+});
+
+export function carbonFee(input: CarbonFeeInput, rates: readonly CarbonFeeRate[], reg: CarbonFeeRegulation, now: Date): CarbonFeeResult | CarbonFeeError {
+  const emissions = parseDecimal(input.annual_emissions_t);
+  if (!emissions) return feeError("invalid_quantity", "年排放量必須是非負的十進位數字（公噸 CO2e）。");
+  if (!RATE_TYPES.includes(input.rate_type)) {
+    return feeError("invalid_rate_type", "費率種類只能是 general、preferential_a 或 preferential_b。", { allowed: RATE_TYPES });
+  }
+  const period = input.high_carbon_leakage_period;
+  const highLeakage = period !== undefined;
+  if (highLeakage && !(period in reg.adjustment_by_period)) {
+    return feeError("invalid_period", "《碳費收費辦法》第 6 條只定義第一至第三期。", { allowed: reg.adjustment_by_period });
+  }
+
+  // 費率依排放年度對應：取第一個適用年度不晚於該年的最新一筆公告。
+  const schedule = [...rates].filter((r) => r.first_emission_year <= input.emission_year).sort((a, b) => b.first_emission_year - a.first_emission_year)[0];
+  if (!schedule) {
+    const first = Math.min(...rates.map((r) => r.first_emission_year));
+    return feeError("fee_year_not_covered", `${input.emission_year} 年的排放量不在碳費徵收範圍：第一份費率公告適用 ${first} 年起的排放量。`, { first_emission_year: first });
+  }
+
+  const rateValue = schedule[input.rate_type];
+  const declared = [RATE_CONDITIONS[input.rate_type]].filter((c): c is string => c !== null);
+  if (highLeakage) declared.push(`經中央主管機關核定自主減量計畫，並經審查認定為高碳洩漏風險，適用第${period}期排放量調整係數（第 6 條第 1 項）。`);
+  const notes = [
+    "徵收對象另須是依氣候變遷因應法第 21 條第 1 項公告應盤查登錄及查驗的排放源，且屬電力、燃氣供應業及製造業（第 3 條）；本服務不查證。",
+    "未計入第 7 至 11 條的增量抵換與減量額度扣除。",
+  ];
+  if (highLeakage) notes.push("高碳洩漏風險的認定須於繳費當年度一月三十一日前申請（第 6 條第 3 項）。");
+  if (input.emission_year >= now.getUTCFullYear()) notes.push("該排放年度尚未結束，結果是以目前公告費率所做的估算；費率每兩年檢討，可能調整。");
+
+  const common = {
+    ok: true as const,
+    emission_year: input.emission_year,
+    annual_emissions_t: plain(emissions),
+    rate: { type: input.rate_type, value: rateValue, unit: schedule.unit },
+    payment_deadline: `${input.emission_year + 1}-05-31`,
+    formula: "碳費 = 收費排放量 × 徵收費率；收費排放量 =（年排放量 − K值）× 排放量調整係數值（第 5 條）",
+    declared_conditions: declared,
+    inferences: [
+      `費率依排放年度對應：${schedule.effective_from} 生效的公告適用 ${schedule.first_emission_year} 年起的排放量。這是依第 4 條「公告生效次年起，每年五月底前」依前一年排放量繳費推論的，條文沒有明寫排放年度。`,
+    ],
+    notes,
+    basis: {
+      rate_document: { ...schedule.document, effective_from: schedule.effective_from },
+      regulation: { version_date: reg.version_date, version_ref: reg.version_ref, url: reg.url },
+    },
+  };
+
+  if (emissions.lt(reg.coverage_threshold_t)) {
+    return {
+      ...common,
+      covered: false,
+      message: `年排放量未達 ${reg.coverage_threshold_t} 公噸 CO2e，依《碳費收費辦法》第 3 條不是碳費徵收對象。`,
+      k_value_t: null,
+      adjustment_coefficient: null,
+      chargeable_emissions_t: null,
+      fee_twd: null,
+    };
+  }
+
+  const k = highLeakage ? reg.k_value_high_leakage_t : reg.k_value_t;
+  const coefficient = highLeakage ? reg.adjustment_by_period[period] : reg.adjustment_not_high_leakage;
+  // 第 5 條第 4 項：收費排放量四捨五入取至小數點後第三位；碳費取至整數，小數點後無條件捨去。
+  const chargeable = emissions.minus(k).times(coefficient).round(3, Big.roundHalfUp);
+  const feeTwd = chargeable.times(rateValue).round(0, Big.roundDown);
+
+  return {
+    ...common,
+    covered: true,
+    message: null,
+    k_value_t: k,
+    adjustment_coefficient: coefficient,
+    chargeable_emissions_t: chargeable.toFixed(3),
+    fee_twd: plain(feeTwd),
   };
 }
