@@ -69,7 +69,11 @@ try {
 
   const status = await (await fetch(`${base}/api/v1/status`)).json();
   for (const s of status.sources) console.log(`      ${s.id}: status=${s.status} health=${s.health} factors=${s.factor_count}${s.health_note ? ` note=${s.health_note}` : ""}`);
-  check("REST GET /api/v1/status", status.sources?.length === 5);
+  check("REST GET /api/v1/status", status.sources?.length === 6);
+
+  const feeRes = await fetch(`${base}/api/v1/carbon-fee`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ annual_emissions_t: 30000, emission_year: 2025, rate_type: "general" }) });
+  const fee = await feeRes.json();
+  check("REST POST /api/v1/carbon-fee", feeRes.status === 200 && fee.fee_twd === "1500000", `fee_twd=${fee.fee_twd}`);
 } catch (e) {
   check("smoke run", false, e instanceof Error ? e.message : String(e));
 }
