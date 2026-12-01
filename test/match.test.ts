@@ -19,6 +19,9 @@ const CFP_FIXTURE = [
   cfp("車用汽油(於移動源使用，2020)", "1", "公升(L)"),
   cfp("營業大貨車(柴油)", "1", "延噸公里(tkm)"),
   cfp("電力碳足跡(2021)", "1", "度(kwh)"),
+  cfp("高速鐵路運輸服務", "0.034", "延人公里(pkm)", "環境部、台灣高速鐵路股份有限公司", "2018"),
+  cfp("臺灣鐵路運輸服務(電聯車)", "1", "延人公里(pkm)"),
+  cfp("營業大客車(市區公車及公路客運-柴油)", "1", "延人公里(pkm)"),
 ];
 
 let db: D1Database;
@@ -138,6 +141,21 @@ describe("specific versus general wording", () => {
 
   it("expands a general word to the whole family", async () => {
     expect(names(await match("紙張採購", { limit: 25 }))).toEqual(expect.arrayContaining(["原生木漿影印紙", "抽取式衛生紙"]));
+  });
+});
+
+describe("business travel", () => {
+  it("narrows 高鐵 to the high-speed rail factor, which the official name spells out in full", async () => {
+    const m = await match("出差搭高鐵", { unit: "pkm" });
+    expect(names(m)).toEqual(["高速鐵路運輸服務"]);
+    expect(m.candidates[0].factor.value).toBe("0.034");
+    expect(m.candidates[0].unit_fit).toBe("compatible");
+  });
+
+  it("expands a general travel expense to every passenger transport factor", async () => {
+    expect(names(await match("差旅交通費", { limit: 25 }))).toEqual(
+      expect.arrayContaining(["高速鐵路運輸服務", "臺灣鐵路運輸服務(電聯車)", "營業大客車(市區公車及公路客運-柴油)"]),
+    );
   });
 });
 

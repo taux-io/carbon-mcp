@@ -16,6 +16,8 @@ export interface Selector {
   keyword?: string;
   /** 概括用的字（「紙」「鋼」）：只在描述沒有點名更具體的品項時才用。 */
   broad?: boolean;
+  /** 使用者對這個品項的說法（「高鐵」→「高速鐵路運輸服務」）。描述裡出現就只取這個品項，與點名 keyword 同效。 */
+  aliases?: string[];
 }
 
 export interface Concept {
@@ -27,6 +29,7 @@ export interface Concept {
 }
 
 const footprint = (...keywords: string[]): Selector[] => keywords.map((keyword) => ({ category: "product_footprint", keyword }));
+const named = (keyword: string, ...aliases: string[]): Selector => ({ category: "product_footprint", keyword, aliases });
 const broad = (keyword: string): Selector => ({ category: "product_footprint", keyword, broad: true });
 
 export const CONCEPTS: Concept[] = [
@@ -78,6 +81,17 @@ export const CONCEPTS: Concept[] = [
   { id: "glass", label: "玻璃", terms: ["玻璃", "glass"], selectors: footprint("玻璃") },
   { id: "copper", label: "銅", terms: ["銅材", "銅", "copper"], selectors: footprint("銅") },
   { id: "freight", label: "貨物運輸", terms: ["貨運", "運費", "物流", "運輸", "freight", "shipping"], selectors: [...footprint("貨車", "海運貨物", "鐵路"), broad("運輸")] },
+  {
+    id: "passenger-travel", label: "差旅與通勤（旅客運輸）",
+    terms: ["差旅", "出差", "通勤", "高鐵", "台鐵", "臺鐵", "火車", "公車", "客運", "機票", "搭機", "飛機", "business travel", "commute", "commuting"],
+    selectors: [
+      named("高速鐵路運輸服務", "高鐵"),
+      named("臺灣鐵路運輸服務", "台鐵", "臺鐵", "火車"),
+      named("市區公車運輸服務", "公車"),
+      named("營業大客車", "公車", "客運"),
+      named("航空旅客運輸服務", "機票", "搭機", "飛機"),
+    ],
+  },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   { id: "waste", label: "廢棄物處理", terms: ["廢棄物", "垃圾", "清運", "waste"], selectors: footprint("廢棄物", "焚化", "掩埋") },
 ];
@@ -95,8 +109,9 @@ export function conceptsIn(description: string): Concept[] {
  */
 export function selectorsFor(concept: Concept, description: string): Selector[] {
   const text = description.toLowerCase();
-  const named = concept.selectors.filter((s) => s.keyword && !s.broad && text.includes(s.keyword.toLowerCase()));
-  return named.length ? named : concept.selectors;
+  const said = (word: string) => text.includes(word.toLowerCase());
+  const picked = concept.selectors.filter((s) => s.keyword && !s.broad && (said(s.keyword) || (s.aliases ?? []).some(said)));
+  return picked.length ? picked : concept.selectors;
 }
 
 /** 給字面搜尋用：這個查詢可以改查哪些官方名稱裡的字。 */
