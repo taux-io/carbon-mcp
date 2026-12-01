@@ -134,7 +134,7 @@ gh workflow run production-check.yml -f base_url=https://carbon.taux.io
 ### 發版
 
 1. 更新 `package.json` 與 `server.json` 的版本（兩者必須相同，測試會檢查），在 `CHANGELOG.md` 加一節。
-2. `npm test`、`npm run deploy`、`npm run smoke -- https://carbon.taux.io`。
+2. `npm test`、`CLOUDFLARE_ACCOUNT_ID=5164de0801b523f919f7a9eac9bbf9bf npm run deploy`、`npm run smoke -- https://carbon.taux.io`。wrangler 登入了三個帳號，`wrangler.jsonc` 沒有寫 `account_id`，不指定帳號時非互動模式的部署會失敗；`carbon-mcp` 在「拓思科技股份有限公司」帳號。
 3. commit 並 push。
 
 ### 發布到官方 MCP Registry
