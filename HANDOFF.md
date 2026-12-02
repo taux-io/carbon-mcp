@@ -6,16 +6,16 @@
 
 | 項目 | 狀態 |
 |---|---|
-| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.3.1，資料庫正常 |
-| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `36f7f37`（0.3.1），之後的 commit 只改文件 |
-| Tag | `v0.3.1` 已推送（2026-12-02） |
-| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.3.1（2026-12-02 發布，`check-registry` 與 `server.json` 一致） |
+| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.3.2，資料庫正常 |
+| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `7e44679`（0.3.2），之後的 commit 只改文件 |
+| Tag | `v0.3.2` 已推送（2026-12-02） |
+| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.3.1；0.3.2 的發布 workflow（run `46806899134`）停在 `mcp-registry` environment 等待核准（2026-12-02）。注意 `check-registry` 只比對名稱與連線位址，不比對版本，版本要直接查 registry 的 `versions/latest` |
 | 服務條款 | `https://carbon.taux.io/terms` 已上線（2026-11-13），每一頁頁尾都有連結，sitemap 有收錄 |
 | 含氟氣體係數 | 46 筆都是版本 3（使用限制列出四個接受 `refrigerant_blend` 的工具）；版本 1、2 保留在 `factor_versions` |
 | 排程 | `30 19 * * *`（台灣時間 03:30），只有這一條 |
-| 測試 | 9 個檔案、270 項通過 |
-| 每日檢查 | smoke 26 項（含 `/terms` 與碳費路由）。2026-12-02 部署 0.3.1 並觸發排程後全部通過 |
-| 資料來源健康 | `moea-electricity` 的 CSV 交叉檢查回 HTTP 403，標為 `stale`，只影響交叉檢查（0.3.2 起改為 `warnings` 裡的 `cross_check_unavailable`，健康狀態維持 `ok`）。`moenv-cfp` 在 2026-11-30 台灣時間 03:30 那次之後的排程都同步失敗，原因是來源把數值欄位 `coe` 改名為 `coe_value`；0.3.1 修正。2026-12-02 用暫時的每分鐘排程觸發同步，1,188 筆成功，健康狀態回到 `ok`，之後已改回每日排程 |
+| 測試 | 9 個檔案、276 項通過 |
+| 每日檢查 | smoke 26 項（含 `/terms` 與碳費路由）。2026-12-02 部署 0.3.2 並觸發排程後全部通過 |
+| 資料來源健康 | 6 個來源都是 `ok`（2026-12-02）。`moea-electricity` 的 CSV 交叉檢查仍回 HTTP 403，0.3.2 起列為 `warnings` 裡的 `cross_check_unavailable`，健康狀態維持 `ok`，原因見「接下來可以做的事」第 3 項。`moenv-cfp` 在 2026-11-30 台灣時間 03:30 那次之後的排程都同步失敗，原因是來源把數值欄位 `coe` 改名為 `coe_value`；0.3.1 修正。2026-12-02 用暫時的每分鐘排程觸發同步，1,188 筆成功，健康狀態回到 `ok`，之後已改回每日排程 |
 
 ## 這一輪做了什麼
 
@@ -73,7 +73,12 @@
 
 1. **在 Claude 的對話介面親自問三個示範問句。** 連接器實測證明工具行為正確，但執行測試的 AI 事先知道流程。一個全新的對話會不會自己選對工具、會不會在示範三先問逸散率，還沒有人看過。建議加問一題「R-410A 混合冷媒的排放怎麼算」，看 0.2.5 的工具說明與係數使用限制有沒有讓它想到 `refrigerant_blend`。再加一題「年排放 30,000 公噸，碳費多少」，看它會不會先問費率種類與是否為高碳洩漏風險事業，而不是自己假設。
 2. **Claude Directory 送件。** 表單要由你填。還沒準備的有：支援信箱、示範影片或截圖、公司資訊。服務條款頁已上線（<https://carbon.taux.io/terms>），送件文件的連結段已列出；條款的準據法是中華民國法律、第一審管轄法院是臺灣臺北地方法院；賠償上限沒有寫，要不要加由你決定。表單的欄位名稱與字數限制沒有查證過。送件文件寫的對應版本已更新到 0.3.0，送件前若又發版要跟著改；第 6 節的連接器實測是在 0.2.2 做的，那一處照實保留。
-3. **查 `moea-electricity` 的 403。** 2026-12-02 已查：從開發機以服務的 User-Agent 抓 CSV 回 200，交給 `crossCheckElectricity` 結果 21 個年度一致，所以不是來源故障。能源署網站也在 Cloudflare 後面（`server: cloudflare`），正式環境只記了狀態碼，分不出是對方的 Cloudflare 擋了 Worker 還是對方主機拒絕。0.3.2 讓錯誤訊息附上 `server`、`cf-ray`、`cf-mitigated` 與內容前 200 字；部署並跑過一次排程後看 `/api/v1/status` 再決定：對方 Cloudflare 擋的就請能源署放行或接受交叉檢查暫停，不要用偽裝 User-Agent 之類的方式繞過。
+3. **查 `moea-electricity` 的 403。** 2026-12-02 已查：從開發機以服務的 User-Agent 抓 CSV 回 200，交給 `crossCheckElectricity` 結果 21 個年度一致，所以不是來源故障。能源署網站也在 Cloudflare 後面（`server: cloudflare`），正式環境只記了狀態碼，分不出是對方的 Cloudflare 擋了 Worker 還是對方主機拒絕。0.3.2 讓錯誤訊息附上 `server`、`cf-ray`、`cf-mitigated` 與內容前 200 字。
+   - 0.3.2 部署後（2026-12-02 04:01Z）的結果：`server=cloudflare`、`cf-ray=a6376d9f894db67f-OTP`、`cf-mitigated` 沒有；內容是 Cloudflare 1xxx 錯誤頁的固定開頭（`<html class="no-js ie6 oldie">`）。
+   - 由此判斷是能源署網站前面的 Cloudflare 擋的，不是對方主機；`cf-mitigated` 空表示不是人機驗證，是直接封鎖。
+   - `OTP` 是布加勒斯特的機房，排程那次從海外連出。推論（未證實）：能源署只允許台灣 IP（錯誤代碼 1009），或擋了 Workers 的連線（1020 等防火牆規則）。
+   - 前 200 字剛好都是 HTML 開頭，錯誤代碼在 200 字之後，所以還分不出是哪一種。下一步是讓錯誤訊息去掉 HTML 標籤，或只取 `<title>` 與「Error code」那一段，再看一次。
+   - 確定原因後：依國家或防火牆擋的就請能源署放行，或接受交叉檢查暫停（0.3.2 起不影響健康狀態）。不要用偽裝 User-Agent 或改道連線的方式繞過。
    - 更正：這一項原本也寫了 `moenv-cfp`，推測是「醋酸乙烯酯共聚物」的數值空白，要考慮把單筆空白視為撤回。這個推測是錯的。實測（2026-12-02）1,188 筆的數值都在，只是欄位從 `coe` 改名為 `coe_value`；錯誤訊息把「找不到欄位」也顯示成「（空白）」，才讓人誤判。已在 0.3.1 修正，見下方第 14 項。
 4. **WAF 規則的漂移檢查。** 限流規則只存在 Cloudflare，repo 裡沒有，也沒有自動檢查。讀取規則需要另外的 API token，wrangler 的登入權杖讀不到。
 5. **確認「hreflang 只放 `<head>` 就夠」。** 兩個專案的 sitemap 都拿掉了語系連結，依據是我對 Google 文件的理解，這一輪沒有重新查證。之後若在 Search Console 看到語系相關的警告，先看這裡。
