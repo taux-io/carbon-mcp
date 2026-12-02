@@ -9,7 +9,7 @@
 | 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.3.1，資料庫正常 |
 | 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `36f7f37`（0.3.1），之後的 commit 只改文件 |
 | Tag | `v0.3.1` 已推送（2026-12-02） |
-| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：0.3.0 已發布；0.3.1 的發布 workflow 停在 `mcp-registry` environment 等待核准（2026-12-02） |
+| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.3.1（2026-12-02 發布，`check-registry` 與 `server.json` 一致） |
 | 服務條款 | `https://carbon.taux.io/terms` 已上線（2026-11-13），每一頁頁尾都有連結，sitemap 有收錄 |
 | 含氟氣體係數 | 46 筆都是版本 3（使用限制列出四個接受 `refrigerant_blend` 的工具）；版本 1、2 保留在 `factor_versions` |
 | 排程 | `30 19 * * *`（台灣時間 03:30），只有這一條 |
