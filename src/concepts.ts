@@ -83,23 +83,55 @@ export const CONCEPTS: Concept[] = [
   { id: "freight", label: "貨物運輸", terms: ["貨運", "運費", "物流", "運輸", "freight", "shipping"], selectors: [...footprint("貨車", "海運貨物", "鐵路"), broad("運輸")] },
   {
     id: "passenger-travel", label: "差旅與通勤（旅客運輸）",
-    terms: ["差旅", "出差", "通勤", "高鐵", "台鐵", "臺鐵", "火車", "公車", "客運", "機票", "搭機", "飛機", "business travel", "commute", "commuting"],
+    terms: [
+      "差旅", "出差", "通勤", "高鐵", "台鐵", "臺鐵", "火車", "公車", "客運", "機票", "搭機", "飛機",
+      "計程車", "自駕", "開車", "搭船", "船票", "渡輪",
+      "business travel", "commute", "commuting", "taxi", "ferry",
+    ],
     selectors: [
       named("高速鐵路運輸服務", "高鐵"),
       named("臺灣鐵路運輸服務", "台鐵", "臺鐵", "火車"),
       named("市區公車運輸服務", "公車"),
       named("營業大客車", "公車", "客運"),
       named("航空旅客運輸服務", "機票", "搭機", "飛機"),
+      named("營業小客車", "計程車", "taxi"),
+      named("自用小客車", "自駕", "開車"),
+      // 官方只有單一航線（台東富岡-綠島）、以人次計，只能查不能算；列出來讓使用者知道有這筆。
+      named("客船服務", "搭船", "船票", "渡輪", "ferry"),
     ],
   },
+  // 官方的住宿服務以「每房-每天」「每坪-每天」計，只能查不能算；對到它們，使用者至少知道有哪幾筆、為什麼算不了。
+  { id: "accommodation", label: "住宿", terms: ["住宿", "旅館", "飯店", "酒店", "旅宿", "民宿", "hotel", "lodging", "accommodation"], selectors: footprint("住宿服務") },
+  // 不放「掛號」（醫院也有掛號費）與「郵件」（會配到電子郵件）；快遞、宅配也不對到郵局的係數，那是不同的服務。
+  { id: "postal", label: "郵件寄送", terms: ["郵資", "郵寄", "郵票", "postage"], selectors: footprint("郵件遞送") },
+  // 官方名稱有「廢（污）水處理服務」與「廢水處理排放服務」兩種寫法，括號還分全形半形，共同的字只有「水處理」。
+  // 「污水費」「廢水費」要單獨列：「污水」與自來水的「水費」一樣長，不列的話會被當成水費。
+  { id: "wastewater", label: "廢（污）水處理", terms: ["污水費", "廢水費", "污水", "廢水", "下水道", "wastewater", "sewage"], selectors: footprint("水處理") },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   { id: "waste", label: "廢棄物處理", terms: ["廢棄物", "垃圾", "清運", "waste"], selectors: footprint("廢棄物", "焚化", "掩埋") },
 ];
 
-/** 描述裡提到了哪些概念。 */
+/** 每個說法屬於哪些概念（「水電費」「瓦斯」屬於兩個），長的在前。 */
+const TERMS_LONGEST_FIRST: [string, Concept[]][] = (() => {
+  const owners = new Map<string, Concept[]>();
+  for (const c of CONCEPTS) for (const t of c.terms) owners.set(t.toLowerCase(), [...(owners.get(t.toLowerCase()) ?? []), c]);
+  return [...owners].sort(([a], [b]) => b.length - a.length);
+})();
+
+/**
+ * 描述裡提到了哪些概念。
+ * 長的說法先比對，比對到的字就不再算給短的說法：「污水費」是污水不是自來水的「水費」，
+ * 「wastewater」不是廢棄物的「waste」，「桶裝瓦斯」是液化石油氣而不是天然氣的「瓦斯」。
+ */
 export function conceptsIn(description: string): Concept[] {
-  const text = description.toLowerCase();
-  return CONCEPTS.filter((c) => c.terms.some((t) => text.includes(t.toLowerCase())));
+  let text = description.toLowerCase();
+  const found = new Set<Concept>();
+  for (const [term, owners] of TERMS_LONGEST_FIRST) {
+    if (!text.includes(term)) continue;
+    for (const c of owners) found.add(c);
+    text = text.replaceAll(term, "\u0000");
+  }
+  return CONCEPTS.filter((c) => found.has(c));
 }
 
 /**

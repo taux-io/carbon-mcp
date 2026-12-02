@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { CONCEPTS, relatedTerms } from "../src/concepts";
+import { CONCEPTS, conceptsIn, relatedTerms } from "../src/concepts";
 import { matchActivity } from "../src/match";
 import { search } from "../src/service";
 import { importReviewed, syncCarbonFootprint } from "../src/sync";
@@ -22,6 +22,14 @@ const CFP_FIXTURE = [
   cfp("高速鐵路運輸服務", "0.034", "延人公里(pkm)", "環境部、台灣高速鐵路股份有限公司", "2018"),
   cfp("臺灣鐵路運輸服務(電聯車)", "1", "延人公里(pkm)"),
   cfp("營業大客車(市區公車及公路客運-柴油)", "1", "延人公里(pkm)"),
+  cfp("營業小客車(汽油)", "0.133", "延人公里(pkm)", "環境部", "2014"),
+  cfp("自用小客車(汽油)", "0.115", "延人公里(pkm)", "環境部", "2014"),
+  cfp("客船服務（台東富岡-綠島）", "11.6", "每人次", "環境部", "2018"),
+  cfp("住宿服務(二人房)", "54.3", "每房-每天", "環境部", "2018"),
+  cfp("住宿服務", "2.6", "每坪-每天", "環境部", "2015"),
+  cfp("郵局郵件遞送服務", "0.205", "公克(g)", "環境部", "2020"),
+  cfp("廢（污）水處理服務（高雄市楠梓污水處理廠）", "0.4", "立方公尺(m3)", "環境部", "2018"),
+  cfp("廢水處理排放服務(南部科學工業園區管理局-台南園區)", "0.77", "公噸(mt)", "環境部", "2014"),
 ];
 
 let db: D1Database;
@@ -154,8 +162,63 @@ describe("business travel", () => {
 
   it("expands a general travel expense to every passenger transport factor", async () => {
     expect(names(await match("差旅交通費", { limit: 25 }))).toEqual(
-      expect.arrayContaining(["高速鐵路運輸服務", "臺灣鐵路運輸服務(電聯車)", "營業大客車(市區公車及公路客運-柴油)"]),
+      expect.arrayContaining(["高速鐵路運輸服務", "臺灣鐵路運輸服務(電聯車)", "營業大客車(市區公車及公路客運-柴油)", "營業小客車(汽油)", "自用小客車(汽油)"]),
     );
+  });
+
+  it("narrows a taxi ride to the commercial passenger car factor and a private car to the private one", async () => {
+    const taxi = await match("出差搭計程車", { unit: "pkm" });
+    expect(names(taxi)).toEqual(["營業小客車(汽油)"]);
+    expect(taxi.candidates[0].factor.value).toBe("0.133");
+    expect(taxi.candidates[0].unit_fit).toBe("compatible");
+    expect(names(await match("自駕通勤", { unit: "pkm" }))).toEqual(["自用小客車(汽油)"]);
+  });
+
+  it("lists the ferry factor but says it can only be looked up, since it is counted per trip", async () => {
+    const m = await match("搭船到綠島");
+    expect(names(m)).toEqual(["客船服務（台東富岡-綠島）"]);
+    expect(m.candidates[0].unit_fit).toBe("lookup_only");
+  });
+});
+
+describe("accommodation, postage and wastewater", () => {
+  it("maps a hotel stay to the accommodation factors, which are per room-night and cannot be calculated", async () => {
+    const m = await match("出差飯店住宿 3 晚");
+    const lodging = m.candidates.filter((c) => c.factor.name.startsWith("住宿服務"));
+    expect(lodging.map((c) => c.factor.name).sort()).toEqual(["住宿服務", "住宿服務(二人房)"]);
+    expect(lodging.every((c) => c.unit_fit === "lookup_only")).toBe(true);
+    expect(m.requires_confirmation).toBe(true);
+  });
+
+  it("points literal search for 飯店 to the official word", async () => {
+    const r = await search(db, { query: "飯店" });
+    if (!("total" in r)) throw new Error("expected a search result");
+    expect(r.total).toBe(0);
+    expect(r.related_terms).toEqual(["住宿服務"]);
+  });
+
+  it("maps postage to the post office factor, which is per gram", async () => {
+    const m = await match("郵資", { unit: "kg" });
+    expect(names(m)).toEqual(["郵局郵件遞送服務"]);
+    expect(m.candidates[0].unit_fit).toBe("convertible");
+  });
+
+  it("does not take email or a hospital registration fee for postage", () => {
+    expect(conceptsIn("電子郵件服務費").map((c) => c.id)).not.toContain("postal");
+    expect(conceptsIn("醫院掛號費").map((c) => c.id)).not.toContain("postal");
+  });
+
+  it("does not read wastewater as tap water or solid waste", () => {
+    for (const d of ["污水費", "廢水費", "wastewater treatment"]) expect(conceptsIn(d).map((c) => c.id), d).toEqual(["wastewater"]);
+  });
+
+  it("finds both official spellings of wastewater treatment and checks each unit", async () => {
+    const m = await match("污水處理費", { unit: "m3" });
+    const fit = Object.fromEntries(m.candidates.map((c) => [c.factor.name, c.unit_fit]));
+    expect(fit).toEqual({
+      "廢（污）水處理服務（高雄市楠梓污水處理廠）": "compatible",
+      "廢水處理排放服務(南部科學工業園區管理局-台南園區)": "incompatible",
+    });
   });
 });
 
@@ -175,7 +238,7 @@ describe("refrigerants", () => {
 
 describe("no match", () => {
   it("says so instead of offering something unrelated", async () => {
-    const r = await matchActivity(db, { description: "員工旅遊住宿" });
+    const r = await matchActivity(db, { description: "員工聚餐便當" });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("no_candidates");
   });
@@ -191,6 +254,12 @@ describe("term table", () => {
   it("has unique concept IDs and no empty terms or selectors", () => {
     expect(new Set(CONCEPTS.map((c) => c.id)).size).toBe(CONCEPTS.length);
     for (const c of CONCEPTS) expect(c.terms.length > 0 && c.selectors.length > 0, c.id).toBe(true);
+  });
+
+  it("still credits a term that belongs to two concepts to both", () => {
+    expect(conceptsIn("水電費").map((c) => c.id)).toEqual(["electricity", "water"]);
+    expect(conceptsIn("瓦斯費").map((c) => c.id)).toEqual(["natural-gas", "lpg"]);
+    expect(conceptsIn("桶裝瓦斯").map((c) => c.id)).toEqual(["lpg"]);
   });
 
   it("suggests nothing for a query that already names an official word or matches no concept", () => {
