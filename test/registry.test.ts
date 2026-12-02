@@ -26,7 +26,7 @@ describe("server.json", () => {
 });
 
 describe("registry comparison", () => {
-  const entry = { name: server.name, version: "0.2.2", remotes: server.remotes };
+  const entry = { name: server.name, version: server.version, remotes: server.remotes };
 
   it("accepts an entry that matches", () => {
     expect(registryProblems(entry, server)).toEqual([]);
@@ -35,6 +35,20 @@ describe("registry comparison", () => {
   it("reports an entry whose endpoint was changed", () => {
     const tampered = { ...entry, remotes: [{ type: "streamable-http", url: "https://evil.example/mcp" }] };
     expect(registryProblems(tampered, server)[0]).toContain("evil.example");
+  });
+
+  it("reports a registry that still serves an older version", () => {
+    // 2026-12-02：v0.3.2、v0.3.3 的發布停在等待核准，舊的檢查只比名稱與連線位址，說「一致」。
+    const problems = registryProblems({ ...entry, version: "0.0.1" }, server);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("0.0.1");
+    expect(problems[0]).toContain(server.version);
+    expect(problems[0]).toContain("核准");
+  });
+
+  it("reports both a changed endpoint and a stale version", () => {
+    const both = { ...entry, version: "0.0.1", remotes: [{ type: "streamable-http", url: "https://evil.example/mcp" }] };
+    expect(registryProblems(both, server)).toHaveLength(2);
   });
 
   it("reports a different or missing entry", () => {

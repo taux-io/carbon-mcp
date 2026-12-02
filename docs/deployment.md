@@ -116,7 +116,7 @@ taux.io zone 是 Free 方案，只能有一條限流規則，時間窗與封鎖�
 
 - `npm run check-concepts`：用詞對照表（`src/concepts.ts`）的每個字在即時資料裡都還找得到係數。環境部改了係數名稱時，這裡會先發現。
 - `npm run smoke`：網頁、MCP 兩個協定版本、REST 計算與同步狀態。
-- `npm run check-registry`：官方 MCP Registry 上的條目，名稱與連線位址是否仍與 `server.json` 一致。不一致而又不是自己改的，視為條目被竄改。
+- `npm run check-registry`：官方 MCP Registry 上的條目，名稱、連線位址與版本是否仍與 `server.json` 一致。連線位址不一致而又不是自己改的，視為條目被竄改；只有版本不同，多半是發布 workflow 還在等核准。
 
 任一項失敗就開一個標籤為 `production-check` 的 issue，附上輸出與執行紀錄的連結；已經有未關閉的 issue 時改為留言，不重複開。之後檢查恢復正常會自動關閉那個 issue。
 
@@ -150,7 +150,8 @@ git tag v0.2.2 origin/main && git push origin v0.2.2
 - 認證用 GitHub OIDC，不需要任何長期 secret。命名空間 `io.github.taux-io/*` 由 repo 所在的組織證明。
 - 發布工具 `mcp-publisher` 固定版本並驗證檢查碼。升級時要同時改 workflow 裡的版本與 SHA256。
 - registry 不允許重發同一個版本。要重發就升版。
-- `npm run check-registry` 比對線上條目與 `server.json`。每日檢查也會跑它。
+- `npm run check-registry` 比對線上條目與 `server.json`，包括版本。每日檢查也會跑它，所以推了 tag 卻沒核准，隔天會開 issue。
+- 在網頁上核准後若 run 仍是 `waiting`（2026-12-02 的 v0.3.2、v0.3.3 都遇過），改用 `gh api -X POST repos/taux-io/carbon-mcp/actions/runs/<run id>/pending_deployments -f state=approved -f comment=… -F 'environment_ids[]'=<id>`，id 從同一個端點的 GET 取得。這是人的核准動作，由維護者自己執行。
 
 本機可先驗證：下載同版本的 `mcp-publisher`，在 repo 根目錄執行 `mcp-publisher validate`（2026-11-13 驗證通過）。
 
