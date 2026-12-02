@@ -78,8 +78,22 @@ async function fetchText(fetcher: Fetch, url: string): Promise<string> {
  */
 async function describeRejection(res: Response): Promise<string> {
   const headers = ["server", "cf-ray", "cf-mitigated"].map((h) => `${h}=${res.headers.get(h) ?? "（無）"}`).join("，");
-  const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 200);
-  return `官方來源回應 HTTP ${res.status}（${headers}；內容：${body || "（空白）"}）。`;
+  const raw = await res.text().catch(() => "");
+  const body = raw.replace(/\s+/g, " ").trim().slice(0, 200);
+  // Cloudflare 錯誤頁的前 200 字都是 HTML 開頭，錯誤代碼在後面；1009（依國家）與 1020（防火牆規則）要靠它分辨。
+  const title = decodeEntities(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(raw)?.[1] ?? "").replace(/\s+/g, " ").trim().slice(0, 150);
+  const text = decodeEntities(raw.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+  const code = /\bError(?: code)?:? \d{3,4}\b/i.exec(text)?.[0];
+  return `官方來源回應 HTTP ${res.status}（${headers}；標題：${title || "（無）"}；錯誤代碼：${code ?? "（無）"}；內容：${body || "（空白）"}）。`;
+}
+
+/** 錯誤頁是對方給的內容，超出 Unicode 範圍的字元參照照原樣留著，不能讓解碼丟例外蓋掉錯誤描述。 */
+function decodeEntities(s: string): string {
+  const char = (whole: string, cp: number) => (cp <= 0x10ffff ? String.fromCodePoint(cp) : whole);
+  return s
+    .replace(/&#(\d+);/g, (whole, n) => char(whole, Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (whole, n) => char(whole, parseInt(n, 16)))
+    .replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 }
 
 const ELECTRICITY_CSV = "https://www.moeaea.gov.tw/ECW/populace/opendata/wHandOpenData_File.ashx?set_id=13";

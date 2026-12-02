@@ -99,6 +99,39 @@ describe("electricity cross-check", () => {
     expect(r.error).not.toContain(body.replace(/\s+/g, " ").slice(0, 201));
   });
 
+  // 仿 Cloudflare 1xxx 錯誤頁的兩種寫法；錯誤代碼都落在前 200 字之後，與 2026-12-02 正式環境看到的情況相同。
+  const cfPage = (title: string, codeHtml: string) =>
+    `<!DOCTYPE html>\n<!--[if lt IE 7]> <html class="no-js ie6 oldie" lang="en-US"> <![endif]-->\n<head>\n<title>${title}</title>\n` +
+    `<meta charset="UTF-8" />${"<!-- padding -->".repeat(20)}\n</head><body><div id="cf-wrapper"><h1>${codeHtml}</h1><p>Ray ID: a6376d9f894db67f</p></div></body></html>`;
+  const blockedWith = (page: string) => (async () => new Response(page, { status: 403, headers: { server: "cloudflare" } })) as unknown as typeof fetch;
+
+  it("pulls the title and the error code out of a Cloudflare error page split across spans", async () => {
+    const page = cfPage("Access denied | www.moeaea.gov.tw used Cloudflare to restrict access", '<span class="inline-block">Error</span>\n<span class="code-label">1020</span>');
+    expect(page.indexOf("1020")).toBeGreaterThan(200);
+    const r = await crossCheckElectricity(db, blockedWith(page), NOW);
+    expect(r.error).toContain("標題：Access denied | www.moeaea.gov.tw used Cloudflare to restrict access");
+    expect(r.error).toContain("錯誤代碼：Error 1020");
+  });
+
+  it("reads the 'Error code: 1009' wording and decodes entities in the title", async () => {
+    const r = await crossCheckElectricity(db, blockedWith(cfPage("Country blocked &#124; Cloudflare", "Error code: 1009")), NOW);
+    expect(r.error).toContain("標題：Country blocked | Cloudflare");
+    expect(r.error).toContain("錯誤代碼：Error code: 1009");
+  });
+
+  it("keeps the description when the page carries an out-of-range character reference", async () => {
+    const r = await crossCheckElectricity(db, blockedWith(cfPage("Bad &#99999999; ref", "Error code: 1020")), NOW);
+    expect(r.error).toContain("標題：Bad &#99999999; ref");
+    expect(r.error).toContain("錯誤代碼：Error code: 1020");
+  });
+
+  it("says the title and error code were not found when the page has neither", async () => {
+    const r = await crossCheckElectricity(db, respond("Forbidden", 403), NOW);
+    expect(r.error).toContain("標題：（無）");
+    expect(r.error).toContain("錯誤代碼：（無）");
+    expect(r.error).toContain("內容：Forbidden");
+  });
+
   it("says which headers were absent rather than leaving them out", async () => {
     const r = await crossCheckElectricity(db, respond("", 503), NOW);
     expect(r.error).toContain("HTTP 503");
