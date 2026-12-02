@@ -118,6 +118,26 @@ describe("carbon footprint sync", () => {
     expect([tissue.denominator_unit, tissue.calculability]).toEqual([null, "lookup_only"]);
   });
 
+  it("reads the value from coe_value, the field name the API returns as of 2026-12-02", async () => {
+    // 2026-12-02 實際抓到的第一筆紀錄，欄位原樣。
+    const live = { name: "醋酸乙烯酯共聚物", coe_value: "2.1258", unit: "公斤(kg)", departmentname: "經濟部工業局", announcementyear: "2013", scpoe3_iso: "類別4.1", scpoe3_ghg: "類別1" };
+    const r = await syncCarbonFootprint(db, "k", respond(JSON.stringify([live])), NOW);
+    expect(r).toMatchObject({ status: "success", records_ok: 1 });
+    const f = (await searchFactors(db, { query: "醋酸乙烯酯共聚物", limit: 10, offset: 0 })).items[0];
+    expect([f.value, f.denominator_unit]).toEqual(["2.1258", "kg"]);
+  });
+
+  it("gives the same factor ID whichever field name carries the value", async () => {
+    const { coe, ...rest } = record("聚乙烯塑膠粒", "1.87");
+    expect((await cfpToFactor({ ...rest, coe_value: coe })).id).toBe((await cfpToFactor(record("聚乙烯塑膠粒", "1.87"))).id);
+  });
+
+  it("says the value field is missing, not blank, when neither field name is present", async () => {
+    const { coe: _, ...noValue } = record("A", "1");
+    await expect(cfpToFactor(noValue)).rejects.toThrow(/缺少數值欄位.*coe_value.*coe/);
+    await expect(cfpToFactor(record("A", ""))).rejects.toThrow("（空白）");
+  });
+
   it("stays active after the next reviewed import", async () => {
     await syncCarbonFootprint(db, "k", respond(JSON.stringify([record("聚乙烯塑膠粒", "1.87")])), NOW);
     await importReviewed(db, NOW);

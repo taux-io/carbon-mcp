@@ -57,6 +57,7 @@
 - 資料集頁面：<https://data.moenv.gov.tw/dataset/detail/CFP_P_02>，API `https://data.moenv.gov.tw/api/v2/cfp_p_02`。
 - **必須帶會員 API Key**。不帶金鑰時回 HTTP 200 與純文字「api_key 不存在。」，所以同步程式檢查的是內容，不是狀態碼。金鑰免費申請，效期一年，每日 5000 次：<https://data.moenv.gov.tw/api-term>
 - 文件記載的欄位：`name`、`coe`、`unit`、`departmentname`、`announcementyear`、`scpoe3_iso`、`scpoe3_ghg`（`scpoe` 是來源自己的拼法），全部是文字型別。
+- 實際回應的數值欄位是 `coe_value`，不是文件記載的 `coe`（2026-12-02 實測，1,188 筆全部如此；最後一次以 `coe` 成功同步是 2026-11-30 台灣時間 03:30）。同步程式兩個名稱都接受；兩個都沒有時回報「缺少數值欄位」，與數值空白分開。
 - data.gov.tw 上的同名資料集（28176）只是指回這支 API，不是免金鑰的鏡像。
 - 這是產品碳足跡係數，不代表適合直接用於組織溫室氣體盤查。「公告年份」不是適用年度，所以不寫入 `reference_year`。
 - 2026-11-13 以會員金鑰實測：

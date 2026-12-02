@@ -126,6 +126,8 @@ const CFP_MAX_DROP = 0.2;
 
 type CfpRecord = Record<string, string>;
 
+const CFP_VALUE_FIELDS = ["coe_value", "coe"];
+
 /** 欄位名稱大小寫在文件與實際回應之間不一致，所以不分大小寫取值。 */
 function field(record: Record<string, unknown>, name: string): string {
   const key = Object.keys(record).find((k) => k.toLowerCase() === name);
@@ -160,7 +162,11 @@ const cfpIdentity = (r: CfpRecord) => [field(r, "name"), field(r, "unit"), field
  */
 export async function cfpToFactor(record: CfpRecord, ambiguous = false): Promise<Factor> {
   const name = field(record, "name");
-  const coe = field(record, "coe").replace(/,/g, "");
+  // 來源把數值欄位從 coe 改名為 coe_value（2026-12-02 發現，最後一次以 coe 成功同步是 2026-11-30），兩個都接受。
+  // 欄位整個不見與欄位空白要分開報：前者是來源改了格式，後者才是資料本身的問題。
+  const valueField = CFP_VALUE_FIELDS.find((n) => Object.keys(record).some((k) => k.toLowerCase() === n));
+  if (!valueField) throw new Error(`「${name}」的紀錄缺少數值欄位（${CFP_VALUE_FIELDS.join("、")}），來源可能改了欄位名稱：${Object.keys(record).join(", ")}`);
+  const coe = field(record, valueField).replace(/,/g, "");
   const unit = field(record, "unit");
   const department = field(record, "departmentname");
   const year = field(record, "announcementyear");
