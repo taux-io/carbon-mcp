@@ -1,20 +1,20 @@
 # 交接紀錄
 
-寫於 2026-11-13，0.2.3 發布之後；狀態表已更新到 0.3.0 發布之後（2026-12-02）。這份文件記錄這一輪做了什麼、目前的狀態、以及接下來可以做的事。專案的規則與架構在 `CLAUDE.md`，部署與發版流程在 `docs/deployment.md`，這裡不重複。
+寫於 2026-11-13，0.2.3 發布之後；狀態表已更新到 0.4.0 發布之後（2026-12-02）。這份文件記錄這一輪做了什麼、目前的狀態、以及接下來可以做的事。專案的規則與架構在 `CLAUDE.md`，部署與發版流程在 `docs/deployment.md`，這裡不重複。
 
 ## 目前狀態
 
 | 項目 | 狀態 |
 |---|---|
-| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.3.3，資料庫正常 |
-| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `94433af`（0.3.3），之後的 commit 只改文件 |
-| Tag | `v0.3.3` 已推送（2026-12-02） |
-| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.3.3（2026-12-02 發布，`versions/latest` 直接查得 0.3.3、狀態 active）。0.3.2 與 0.3.3 在網頁上核准後都仍停在 waiting；0.3.3 改用 `gh api -X POST repos/taux-io/carbon-mcp/actions/runs/<run id>/pending_deployments -f state=approved …` 核准才生效。`check-registry` 原本只比對名稱與連線位址，2026-12-02 起也比對版本 |
+| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.4.0，資料庫正常 |
+| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `d86f5a8`（0.4.0），之後的 commit 只改文件 |
+| Tag | `v0.4.0` 已推送（2026-12-02） |
+| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.4.0（2026-12-02 發布，`versions/latest` 直接查得 0.4.0、狀態 active）。0.3.2 與 0.3.3 在網頁上核准後都仍停在 waiting；0.3.3 改用 `gh api -X POST repos/taux-io/carbon-mcp/actions/runs/<run id>/pending_deployments -f state=approved …` 核准才生效，0.4.0 一開始就用這個指令核准。`check-registry` 原本只比對名稱與連線位址，2026-12-02 起也比對版本 |
 | 服務條款 | `https://carbon.taux.io/terms` 已上線（2026-11-13），每一頁頁尾都有連結，sitemap 有收錄 |
 | 含氟氣體係數 | 46 筆都是版本 3（使用限制列出四個接受 `refrigerant_blend` 的工具）；版本 1、2 保留在 `factor_versions` |
 | 排程 | `30 19 * * *`（台灣時間 03:30），只有這一條 |
-| 測試 | 9 個檔案、280 項通過 |
-| 每日檢查 | smoke 27 項（含 `/terms`、碳費路由與減量額度扣除；0.4.0 起，部署前是 26 項）。2026-12-02 部署 0.3.3 並觸發排程後全部通過 |
+| 測試 | 9 個檔案、300 項通過 |
+| 每日檢查 | smoke 27 項（含 `/terms`、碳費路由與減量額度扣除）。2026-12-02 部署 0.4.0 後手動觸發每日檢查（run `46832058952`），check-concepts、smoke、check-registry（含版本）全部通過；沒有未關閉的 `production-check` issue |
 | 資料來源健康 | 6 個來源都是 `ok`（2026-12-02）。`moea-electricity` 的 CSV 交叉檢查仍回 HTTP 403，0.3.2 起列為 `warnings` 裡的 `cross_check_unavailable`，健康狀態維持 `ok`，原因見「接下來可以做的事」第 3 項。`moenv-cfp` 在 2026-11-30 台灣時間 03:30 那次之後的排程都同步失敗，原因是來源把數值欄位 `coe` 改名為 `coe_value`；0.3.1 修正。2026-12-02 用暫時的每分鐘排程觸發同步，1,188 筆成功，健康狀態回到 `ok`，之後已改回每日排程 |
 
 ## 這一輪做了什麼
