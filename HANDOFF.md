@@ -6,15 +6,15 @@
 
 | 項目 | 狀態 |
 |---|---|
-| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.3.2，資料庫正常 |
-| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `7e44679`（0.3.2），之後的 commit 只改文件 |
-| Tag | `v0.3.2` 已推送（2026-12-02） |
-| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.3.2（2026-12-02 發布，`versions/latest` 直接查得 0.3.2、狀態 active）。注意 `check-registry` 只比對名稱與連線位址，不比對版本，版本要直接查 registry 的 `versions/latest` |
+| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.3.3，資料庫正常 |
+| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `94433af`（0.3.3），之後的 commit 只改文件 |
+| Tag | `v0.3.3` 已推送（2026-12-02） |
+| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.3.2（`versions/latest` 直接查得）；0.3.3 的發布 workflow（run `46812749736`）停在 `mcp-registry` environment 等待核准（2026-12-02）。注意 `check-registry` 只比對名稱與連線位址，不比對版本，版本要直接查 registry 的 `versions/latest` |
 | 服務條款 | `https://carbon.taux.io/terms` 已上線（2026-11-13），每一頁頁尾都有連結，sitemap 有收錄 |
 | 含氟氣體係數 | 46 筆都是版本 3（使用限制列出四個接受 `refrigerant_blend` 的工具）；版本 1、2 保留在 `factor_versions` |
 | 排程 | `30 19 * * *`（台灣時間 03:30），只有這一條 |
-| 測試 | 9 個檔案、276 項通過 |
-| 每日檢查 | smoke 26 項（含 `/terms` 與碳費路由）。2026-12-02 部署 0.3.2 並觸發排程後全部通過 |
+| 測試 | 9 個檔案、280 項通過 |
+| 每日檢查 | smoke 26 項（含 `/terms` 與碳費路由）。2026-12-02 部署 0.3.3 並觸發排程後全部通過 |
 | 資料來源健康 | 6 個來源都是 `ok`（2026-12-02）。`moea-electricity` 的 CSV 交叉檢查仍回 HTTP 403，0.3.2 起列為 `warnings` 裡的 `cross_check_unavailable`，健康狀態維持 `ok`，原因見「接下來可以做的事」第 3 項。`moenv-cfp` 在 2026-11-30 台灣時間 03:30 那次之後的排程都同步失敗，原因是來源把數值欄位 `coe` 改名為 `coe_value`；0.3.1 修正。2026-12-02 用暫時的每分鐘排程觸發同步，1,188 筆成功，健康狀態回到 `ok`，之後已改回每日排程 |
 
 ## 這一輪做了什麼
@@ -78,8 +78,11 @@
    - 0.3.2 部署後（2026-12-02 04:01Z）的結果：`server=cloudflare`、`cf-ray=a6376d9f894db67f-OTP`、`cf-mitigated` 沒有；內容是 Cloudflare 1xxx 錯誤頁的固定開頭（`<html class="no-js ie6 oldie">`）。
    - 由此判斷是能源署網站前面的 Cloudflare 擋的，不是對方主機；`cf-mitigated` 空表示不是人機驗證，是直接封鎖。
    - `OTP` 是布加勒斯特的機房，排程那次從海外連出。推論（未證實）：能源署只允許台灣 IP（錯誤代碼 1009），或擋了 Workers 的連線（1020 等防火牆規則）。
-   - 前 200 字剛好都是 HTML 開頭，錯誤代碼在 200 字之後，所以還分不出是哪一種。0.3.3 讓錯誤訊息另外列出錯誤頁的 `<title>` 與錯誤代碼那一段；部署並跑過一次排程後看 `/api/v1/status` 的 `warnings`。
-   - 確定原因後：依國家或防火牆擋的就請能源署放行，或接受交叉檢查暫停（0.3.2 起不影響健康狀態）。不要用偽裝 User-Agent 或改道連線的方式繞過。
+   - 前 200 字剛好都是 HTML 開頭，所以 0.3.3 讓錯誤訊息另外列出錯誤頁的 `<title>` 與錯誤代碼那一段。
+   - 0.3.3 部署後（2026-12-02 04:49Z）的結果：標題 `Attention Required! | Cloudflare`，錯誤代碼（無），`cf-ray=a637b4fa3c70b078-ATL`，`cf-mitigated` 沒有。
+   - **結論：能源署在 Cloudflare 設的防火牆規則直接封鎖了 Worker 的請求。** 依據是 Cloudflare 錯誤頁的慣例（推論，未從 Cloudflare 文件逐一證實）：這個標題配的是「Sorry, you have been blocked」頁，這種頁面本來就沒有 1xxx 錯誤代碼；依國家封鎖（1009）的頁面標題通常是「Access denied | … used Cloudflare to restrict access」並帶錯誤代碼，與這次不符。
+   - 連出的機房每次不同（`OTP`、`ATL`），都被擋。規則擋的是什麼（海外 IP、Workers 的連線或其他條件）只有能源署看得到。
+   - 處理：維持現狀，交叉檢查暫停（0.3.2 起不影響健康狀態，係數照常提供）；要恢復就寫信請能源署放行，附上 `cf-ray`、本服務的 User-Agent 與每天 1 次的頻率，這要由人寄出。不要用偽裝 User-Agent 或改道連線的方式繞過。
    - 更正：這一項原本也寫了 `moenv-cfp`，推測是「醋酸乙烯酯共聚物」的數值空白，要考慮把單筆空白視為撤回。這個推測是錯的。實測（2026-12-02）1,188 筆的數值都在，只是欄位從 `coe` 改名為 `coe_value`；錯誤訊息把「找不到欄位」也顯示成「（空白）」，才讓人誤判。已在 0.3.1 修正，見下方第 14 項。
 4. **WAF 規則的漂移檢查。** 限流規則只存在 Cloudflare，repo 裡沒有，也沒有自動檢查。讀取規則需要另外的 API token，wrangler 的登入權杖讀不到。
 5. **確認「hreflang 只放 `<head>` 就夠」。** 兩個專案的 sitemap 都拿掉了語系連結，依據是我對 Google 文件的理解，這一輪沒有重新查證。之後若在 Search Console 看到語系相關的警告，先看這裡。
