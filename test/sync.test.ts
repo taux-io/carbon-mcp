@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { FACTORS } from "../src/data/reviewed";
 import { getFactor, latestJobs, listSources, searchFactors } from "../src/store";
+import { updateStatus } from "../src/service";
 import { cfpToFactor, crossCheckElectricity, importReviewed, parseElectricityCsv, syncCarbonFootprint } from "../src/sync";
 import { createTestDb } from "./d1";
 
@@ -67,11 +68,43 @@ describe("electricity cross-check", () => {
     expect((await getFactor(db, "tw-electricity-2024"))!.value).toBe("0.474");
   });
 
-  it("marks the source stale when the upstream is down or blocked", async () => {
+  it("keeps the source healthy when the cross-check cannot reach the CSV, and warns instead", async () => {
+    // 係數來自審核後匯入，交叉檢查只是輔助；抓不到 CSV 不代表係數過期。
     const r = await crossCheckElectricity(db, respond("Forbidden", 403), NOW);
     expect(r.status).toBe("failed");
     const s = await source("moea-electricity");
-    expect([s.health, s.factor_count]).toEqual(["stale", 23]);
+    expect([s.health, s.health_note, s.factor_count]).toEqual(["ok", null, 23]);
+    const status = (await updateStatus(db)).sources.find((x) => x.id === "moea-electricity")!;
+    expect(status.warnings).toEqual([{ code: "cross_check_unavailable", message: expect.stringContaining("HTTP 403"), at: NOW().toISOString() }]);
+  });
+
+  it("drops the warning once the cross-check succeeds again", async () => {
+    await crossCheckElectricity(db, respond("Forbidden", 403), NOW);
+    await crossCheckElectricity(db, respond(electricityCsv()), () => new Date("2026-11-14T00:00:00Z"));
+    const status = (await updateStatus(db)).sources.find((x) => x.id === "moea-electricity")!;
+    expect(status.warnings).toEqual([]);
+  });
+
+  it("names who answered a non-2xx response: Cloudflare headers and the start of the body", async () => {
+    const body = "<!DOCTYPE html>\n<title>Attention Required! | Cloudflare</title>\n" + "x".repeat(300);
+    const blocked = (async () =>
+      new Response(body, { status: 403, headers: { server: "cloudflare", "cf-ray": "a637419aebd81414-TPE", "cf-mitigated": "challenge" } })) as unknown as typeof fetch;
+    const r = await crossCheckElectricity(db, blocked, NOW);
+    expect(r.error).toContain("HTTP 403");
+    expect(r.error).toContain("server=cloudflare");
+    expect(r.error).toContain("cf-ray=a637419aebd81414-TPE");
+    expect(r.error).toContain("cf-mitigated=challenge");
+    const snippet = body.replace(/\s+/g, " ").slice(0, 200);
+    expect(r.error).toContain(snippet);
+    expect(r.error).not.toContain(body.replace(/\s+/g, " ").slice(0, 201));
+  });
+
+  it("says which headers were absent rather than leaving them out", async () => {
+    const r = await crossCheckElectricity(db, respond("", 503), NOW);
+    expect(r.error).toContain("HTTP 503");
+    expect(r.error).toContain("server=（無）");
+    expect(r.error).toContain("cf-mitigated=（無）");
+    expect(r.error).toContain("內容：（空白）");
   });
 
   it("fails on a changed column layout instead of reading the wrong column", () => {

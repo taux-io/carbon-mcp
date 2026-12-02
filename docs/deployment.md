@@ -49,7 +49,7 @@ npm run smoke -- https://carbon.taux.io
 
 這些在本機無法驗證：
 
-- **政府網站是否擋 Cloudflare 的對外連線。** 查證是從開發機做的。`https://www.moeaea.gov.tw`（電力 CSV 交叉檢查）與 `https://data.moenv.gov.tw`（`CFP_P_02`）要從部署後的 Worker 實際連一次。被擋時交叉檢查會記為 `failed`、來源標為 `stale`，可在 `/api/v1/status` 看到；已匯入的係數不受影響。
+- **政府網站是否擋 Cloudflare 的對外連線。** 查證是從開發機做的。`https://www.moeaea.gov.tw`（電力 CSV 交叉檢查）與 `https://data.moenv.gov.tw`（`CFP_P_02`）要從部署後的 Worker 實際連一次。被擋時交叉檢查會記為 `failed`，錯誤訊息附上對方回應的 `server`、`cf-ray`、`cf-mitigated` 標頭與內容前 200 字，用來分辨是對方的 Cloudflare 擋下還是對方主機拒絕。0.3.2 起交叉檢查失敗不改來源的健康狀態（係數來自審核後匯入，不受影響），改在 `/api/v1/status` 該來源的 `warnings` 列出 `cross_check_unavailable`。`CFP_P_02` 同步失敗仍會把來源標為 `stale`，因為那些係數本身就來自同步。
 - **`CFP_P_02` 第一次同步的結果。** 回應結構與紀錄唯一性尚未以金鑰實測。第一次同步後檢查 `/api/v1/status`：如果因為「無法區分的重複紀錄」而失敗，需要依實際資料調整 `src/sync.ts` 中 `cfpToFactor` 的 ID 規則。
 - **限流。** 有兩層，2026-11-13 都實測過。細節見下面的「限流」一節。
 - **MCP 客戶端連線。** 至少用 Claude 與一個只支援舊版協定的客戶端各連一次。

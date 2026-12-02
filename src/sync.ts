@@ -34,7 +34,9 @@ async function withJob(
   }
   // 錯誤訊息會存進資料庫並由公開的狀態端點回傳；例外文字可能帶著含金鑰的網址，先遮掉。
   if (outcome.error) outcome = { ...outcome, error: redact(outcome.error, secrets) };
-  await finishJob(db, jobId, sourceId, outcome, now());
+  // 交叉檢查只是輔助，係數來自審核後匯入；抓不到 CSV 不代表係數過期，不改來源的健康狀態。
+  // 這種失敗由狀態端點依最近一次交叉檢查列為 cross_check_unavailable 警示。
+  await finishJob(db, jobId, sourceId, outcome, now(), { updateSource: !(kind === "cross_check" && outcome.status === "failed") });
   return outcome;
 }
 
@@ -65,8 +67,19 @@ export async function importReviewed(db: D1Database, now: () => Date = () => new
 /** 上游回 2xx 的 HTML 錯誤頁、或內容型別亂標，都遇過；所以一律先讀文字再自己判斷。 */
 async function fetchText(fetcher: Fetch, url: string): Promise<string> {
   const res = await fetcher(url, { headers: { "user-agent": USER_AGENT, accept: "*/*" }, redirect: "manual" });
-  if (!res.ok) throw new Error(`官方來源回應 HTTP ${res.status}（可能是來源故障，或擋下了 Cloudflare 的連線）。`);
+  if (!res.ok) throw new Error(await describeRejection(res));
   return res.text();
+}
+
+/**
+ * 非 2xx 時記下是誰回的：來源（例如能源署）本身也在 Cloudflare 後面，
+ * 光看狀態碼分不出是對方的 Cloudflare 擋了 Worker，還是對方主機自己拒絕。
+ * cf-mitigated 與 Cloudflare 封鎖頁的內容能分辨前者。
+ */
+async function describeRejection(res: Response): Promise<string> {
+  const headers = ["server", "cf-ray", "cf-mitigated"].map((h) => `${h}=${res.headers.get(h) ?? "（無）"}`).join("，");
+  const body = (await res.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 200);
+  return `官方來源回應 HTTP ${res.status}（${headers}；內容：${body || "（空白）"}）。`;
 }
 
 const ELECTRICITY_CSV = "https://www.moeaea.gov.tw/ECW/populace/opendata/wHandOpenData_File.ashx?set_id=13";

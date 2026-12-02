@@ -284,7 +284,7 @@ export const TOOLS: ToolDef[] = [
     name: "check_factor_updates",
     title: "Check factor updates",
     description:
-      "Show the sync status of each official source: when it was last checked, whether the data may be stale, and whether a difference from the official data is waiting for review. Read-only; it cannot trigger a sync or write anything. 查看各官方來源的同步狀態：最近檢查時間、資料是否可能過期、是否有與官方資料不一致而待審核的項目。唯讀，不能觸發同步或寫入。",
+      "Show the sync status of each official source: when it was last checked, whether the data may be stale, whether a difference from the official data is waiting for review, and a warning when the official data used only for cross-checking could not be fetched (the factors are unaffected). Read-only; it cannot trigger a sync or write anything. 查看各官方來源的同步狀態：最近檢查時間、資料是否可能過期、是否有與官方資料不一致而待審核的項目，以及交叉檢查用的官方資料抓不到時的警示（係數不受影響）。唯讀，不能觸發同步或寫入。",
     summary: { zh: "查看各資料來源的同步與更新狀態。", en: "Show each source's sync and update status.", ja: "各データソースの同期・更新状況を表示します。" },
     shape: {},
     run: (_a, { db }) => updateStatus(db),

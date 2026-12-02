@@ -160,7 +160,7 @@ export interface JobOutcome {
 }
 
 /** 結束一筆同步紀錄，並更新來源的健康狀態。失敗時不動係數，只標記資料可能過期。 */
-export async function finishJob(db: D1Database, jobId: number, sourceId: string, outcome: JobOutcome, now: Date): Promise<void> {
+export async function finishJob(db: D1Database, jobId: number, sourceId: string, outcome: JobOutcome, now: Date, { updateSource = true } = {}): Promise<void> {
   const at = now.toISOString();
   const health = outcome.status === "failed" ? "stale" : outcome.status === "review_needed" ? "review_needed" : "ok";
   const statements = [
@@ -168,7 +168,7 @@ export async function finishJob(db: D1Database, jobId: number, sourceId: string,
       .prepare("UPDATE sync_jobs SET finished_at=?, status=?, records_ok=?, records_failed=?, records_changed=?, error=?, source_version=? WHERE id=?")
       .bind(at, outcome.status, outcome.records_ok ?? 0, outcome.records_failed ?? 0, outcome.records_changed ?? 0, outcome.error ?? null, outcome.source_version ?? null, jobId),
   ];
-  if (outcome.status !== "skipped") {
+  if (updateSource && outcome.status !== "skipped") {
     statements.push(
       outcome.status === "success"
         ? db.prepare("UPDATE data_sources SET last_checked_at=?, last_success_at=?, health='ok', health_note=NULL WHERE id=?").bind(at, at, sourceId)

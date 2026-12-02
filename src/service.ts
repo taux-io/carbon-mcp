@@ -460,6 +460,9 @@ export async function updateStatus(db: D1Database) {
       last_success_at: s.last_success_at,
       factor_count: s.factor_count,
       latest_jobs: jobs.filter((j) => j.source_id === s.id),
+      warnings: jobs
+        .filter((j) => j.source_id === s.id && j.kind === "cross_check" && j.status === "failed")
+        .map((j) => ({ code: "cross_check_unavailable", message: `無法取得交叉檢查用的官方資料，係數不受影響：${j.error ?? ""}`, at: j.finished_at })),
     })),
     note: "這裡只能查詢同步狀態。資料同步由排程執行，人工審核的資料經版本控管審查後才會進入資料庫；公開端無法觸發寫入。",
   };
