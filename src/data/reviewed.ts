@@ -120,7 +120,7 @@ export const DOCUMENTS: SourceDocument[] = [
   { id: "tpe-water-csv", source_id: "tpe-water", title: "臺北市每度水排放二氧化碳(CO2)約當量", url: "https://data.taipei/api/dataset/a7ef99ef-21a3-4806-a264-512ff9ffcd6c/resource/52de4b17-234c-44f5-9312-245381f9d9f3/download", published_date: null, document_ref: null, sha256: null, format: "csv", reviewed_at: REVIEWED_AT, notes: null },
   { id: "moenv-ghg-1130205", source_id: "moenv-ghg-factors", title: "113年2月5日公告溫室氣體排放係數", url: "https://ghgregistry.moenv.gov.tw/upload/Tools/AI/113年2月5日公告溫室氣體排放係數.ods", published_date: "2024-02-05", document_ref: "環部授氣字第1139101231號", sha256: "085fe962e158078e5b3383568b4eeeda0466373ae2d0f62f7870efa0a0dcd0b0", format: "ods", reviewed_at: REVIEWED_AT, notes: "數值已與同一公告的 PDF（sha256 f809a27150c014e1cb3bde3133cc433a8be5fe1f14105e63903970540ba9d623）抽核一致。" },
   { id: "moenv-carbon-fee-rate-1139111514", source_id: "moenv-carbon-fee", title: "環境部公告：訂定「碳費徵收費率」", url: "https://service.cca.gov.tw/File/Get/cca/zh-tw/sDwuJfHZpCtzBS9", published_date: "2024-10-21", document_ref: "環部氣字第1139111514號", sha256: "efb6ab84ba02e8ad388044a0fb10647c9d787f55fda59d939ac41da819376216", format: "pdf", reviewed_at: "2026-12-02", notes: "行政院公報第030卷第196期。PDF 的文字層是亂碼，數值依頁面影像逐字核對。自 2025-01-01 生效。" },
-  { id: "moenv-carbon-fee-regulation", source_id: "moenv-carbon-fee", title: "碳費收費辦法", url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=O0020139", published_date: "2024-08-29", document_ref: "環部氣字第1139109435號", sha256: null, format: "html", reviewed_at: "2026-12-02", notes: "最近一次修正：2026-09-01，環部氣字第1159110565號（修正第 9 條、新增第 3 條之 1）。本服務用到第 3、5、6 條。" },
+  { id: "moenv-carbon-fee-regulation", source_id: "moenv-carbon-fee", title: "碳費收費辦法", url: "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=O0020139", published_date: "2024-08-29", document_ref: "環部氣字第1139109435號", sha256: null, format: "html", reviewed_at: "2026-12-02", notes: "最近一次修正：2026-09-01，環部氣字第1159110565號（修正第 9 條、新增第 3 條之 1）。本服務用到第 3 至 6 條與第 9 至 11 條；第 7、8 條的年排放量扣除未納入。" },
 ];
 
 // ---------------------------------------------------------------- 電力
@@ -615,7 +615,9 @@ export const CARBON_FEE_RATES: readonly CarbonFeeRate[] = [
 
 /**
  * 《碳費收費辦法》（查證日期：2026-12-02）。115 年 9 月 1 日的修正改的是第 9 條、新增第 3 條之 1，
- * 這裡用到的第 3、5、6 條沒有變。第 6 條沒有定義第一至第三期的起訖年，所以期別由使用者指定。
+ * 第 3、5、6 條沒有變。第 6 條沒有定義第一至第三期的起訖年，所以期別由使用者指定。
+ * credits 依修正後的第 9 條與第 10 條，2026-12-02 從全國法規資料庫逐字核對。
+ * 第 10 條只寫國外額度的扣除上限，沒寫每單位額度扣多少，所以國外部分由使用者給扣除量，不設比率。
  */
 export const CARBON_FEE_REGULATION: CarbonFeeRegulation = {
   version_date: "2026-09-01",
@@ -626,4 +628,12 @@ export const CARBON_FEE_REGULATION: CarbonFeeRegulation = {
   k_value_high_leakage_t: "0",
   adjustment_by_period: { 1: "0.2", 2: "0.4", 3: "0.6" },
   adjustment_not_high_leakage: "1",
+  credits: {
+    domestic_cap_share: "0.10",
+    voluntary_or_offset_ratio: "1.2",
+    early_action_ratio_not_high_leakage: "0.3",
+    early_action_ratio_high_leakage: "0.1",
+    early_action_years: 3,
+    foreign_cap_share: "0.05",
+  },
 };

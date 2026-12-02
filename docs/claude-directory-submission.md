@@ -1,6 +1,6 @@
 # Claude Directory 送件內容
 
-這份文件收集送件時要填的內容，每一段都可以直接複製。整理日期：2026-11-13，對應版本 0.2.5；2026-12-02 更新到 0.3.0（工具清單加入 `calculate_carbon_fee`，共 14 個）。
+這份文件收集送件時要填的內容，每一段都可以直接複製。整理日期：2026-11-13，對應版本 0.2.5；2026-12-02 更新到 0.4.0（工具清單加入 `calculate_carbon_fee`，共 14 個；0.4.0 起可扣除減量額度）。
 
 表單的實際欄位名稱與字數限制，這份文件沒有查證。內容依「名稱、簡介、端點、隱私權頁、工具、示範問句」整理，並準備了長短兩種簡介，方便依欄位長度挑選。
 
@@ -181,7 +181,7 @@ No account, no cookies and no analytics. The service does not log or store what 
 | `calculate_batch` | Calculate several activities; totals only when compatible. | 批次計算多筆活動，條件相容時才給合計。 |
 | `build_inventory` | Calculate activities and summarise them by Scope 1, 2 and 3. | 計算多筆活動並依範疇一、二、三彙整成清冊。 |
 | `compare_emissions` | Compare two results, separating activity and factor effects. | 比較兩筆排放量，區分活動量與係數的影響。 |
-| `calculate_carbon_fee` | Estimate Taiwan's carbon fee from the official regulation and rates. | 依碳費收費辦法與費率公告試算碳費。 |
+| `calculate_carbon_fee` | Estimate Taiwan's carbon fee from the official regulation and rates, with reduction credits. | 依碳費收費辦法與費率公告試算碳費，可扣除減量額度。 |
 | `list_factor_versions` | List a factor's version history. | 列出係數的歷史版本。 |
 | `check_factor_updates` | Show each source's sync and update status. | 查看各資料來源的同步與更新狀態。 |
 | `get_methodology` | Explain the methods, scope and data limits. | 說明計算方法、適用範圍與資料限制。 |
@@ -199,7 +199,7 @@ calculate_emissions - Calculate emissions for one activity with an official fact
 calculate_batch - Calculate several activities; totals only when compatible.
 build_inventory - Calculate activities and summarise them by Scope 1, 2 and 3.
 compare_emissions - Compare two results, separating activity and factor effects.
-calculate_carbon_fee - Estimate Taiwan's carbon fee from the official regulation and rates.
+calculate_carbon_fee - Estimate Taiwan's carbon fee from the official regulation and rates, with reduction credits.
 list_factor_versions - List a factor's version history.
 check_factor_updates - Show each source's sync and update status.
 get_methodology - Explain the methods, scope and data limits.

@@ -148,6 +148,18 @@ export const carbonFeeShape = {
     .union([z.literal(1), z.literal(2), z.literal(3)])
     .optional()
     .describe("經認定為高碳洩漏風險時的期別（1、2、3，係數 0.2、0.4、0.6）。條文沒有定義各期的起訖年，請由使用者指定；不是高碳洩漏風險就不要給。"),
+  voluntary_offset_credits_t: z
+    .union([z.number(), z.string()])
+    .optional()
+    .describe("第 9 條第 1 項第 1 款：要用來扣除的自願減量專案或抵換專案減量額度，公噸 CO2e。每公噸扣 1.2 公噸收費排放量，與先期專案額度合計以收費排放量的 10% 為上限。沒有就不要給。"),
+  early_action_credits_t: z
+    .union([z.number(), z.string()])
+    .optional()
+    .describe("第 9 條第 1 項第 2 款：要用來扣除的先期專案減量額度，公噸 CO2e。每公噸扣 0.3 公噸（高碳洩漏風險事業 0.1）。條文說只得於碳費開徵後之前三年扣除，本服務將其解讀為 2025 至 2027 年的排放量。沒有就不要給。"),
+  foreign_credit_deduction_t: z
+    .union([z.number(), z.string()])
+    .optional()
+    .describe("第 10 條：以中央主管機關認可的國外減量額度申請扣除的收費排放量，公噸 CO2e。這是扣除量，不是額度數（條文沒有每單位額度的扣除比率）；上限為收費排放量的 5%，高碳洩漏風險事業不得使用。沒有就不要給。"),
 };
 
 export interface ToolContext {
@@ -267,8 +279,8 @@ export const TOOLS: ToolDef[] = [
     name: "calculate_carbon_fee",
     title: "Calculate carbon fee",
     description:
-      "Estimate Taiwan's carbon fee under the Carbon Fee Collection Regulations (Art. 3, 5, 6) and the Ministry of Environment rate notice: (annual emissions − K) × adjustment coefficient, rounded as the regulation requires, × the rate (general 300, preferential A 50, preferential B 100 TWD per tonne CO2e). Below 25,000 t CO2e the business is not covered and no fee is given. K is 25,000 t, or zero for a high carbon leakage business, whose coefficient is 0.2, 0.4 or 0.6 by period; the user must state the period and the rate type, because both depend on approvals the service cannot verify. Offsets and reduction credits (Art. 7 to 11) are not deducted. 依《碳費收費辦法》第 3、5、6 條與環境部碳費徵收費率公告試算碳費：（年排放量 − K值）× 排放量調整係數值，依條文進位後乘以費率（一般 300、優惠 A 50、優惠 B 100 元/公噸 CO2e）。年排放量未達 25,000 公噸 CO2e 不是徵收對象，不給金額。K值為 25,000 公噸，高碳洩漏風險事業為零，其調整係數依期別為 0.2、0.4、0.6；期別與費率種類取決於本服務無法查證的核定，必須由使用者指定。未扣除第 7 至 11 條的增量抵換與減量額度。",
-    summary: { zh: "依碳費收費辦法與費率公告試算碳費。", en: "Estimate Taiwan's carbon fee from the official regulation and rates.", ja: "炭素費徴収規則と公告料率に基づき炭素費を試算します。" },
+      "Estimate Taiwan's carbon fee under the Carbon Fee Collection Regulations (Art. 3, 5, 6) and the Ministry of Environment rate notice: (annual emissions − K) × adjustment coefficient, rounded as the regulation requires, × the rate (general 300, preferential A 50, preferential B 100 TWD per tonne CO2e). Below 25,000 t CO2e the business is not covered and no fee is given. K is 25,000 t, or zero for a high carbon leakage business, whose coefficient is 0.2, 0.4 or 0.6 by period; the user must state the period and the rate type, because both depend on approvals the service cannot verify. Reduction credits can be deducted (Art. 9 to 11): voluntary or offset project credits at 1.2 and early-action credits at 0.3 (0.1 for high leakage; this service reads 'the first three years' as emission years 2025 to 2027), together capped at 10% of chargeable emissions; a foreign credit deduction the user states, capped at 5% and not for high leakage businesses. The service does not verify that credits were obtained or cancelled. Deductions from annual emissions under Art. 7 and 8 are not applied. 依《碳費收費辦法》第 3、5、6 條與環境部碳費徵收費率公告試算碳費：（年排放量 − K值）× 排放量調整係數值，依條文進位後乘以費率（一般 300、優惠 A 50、優惠 B 100 元/公噸 CO2e）。年排放量未達 25,000 公噸 CO2e 不是徵收對象，不給金額。K值為 25,000 公噸，高碳洩漏風險事業為零，其調整係數依期別為 0.2、0.4、0.6；期別與費率種類取決於本服務無法查證的核定，必須由使用者指定。可扣除減量額度（第 9 至 11 條）：自願減量或抵換專案額度每公噸扣 1.2、先期專案額度扣 0.3（高碳洩漏風險 0.1；「開徵後之前三年」本服務解讀為 2025 至 2027 年的排放量），兩者合計以收費排放量的 10% 為上限；國外額度由使用者給扣除量，上限 5%，高碳洩漏風險事業不得使用。本服務不查證額度是否已取得或註銷。第 7、8 條的年排放量扣除未納入。",
+    summary: { zh: "依碳費收費辦法與費率公告試算碳費，可扣除減量額度。", en: "Estimate Taiwan's carbon fee from the official regulation and rates, with reduction credits.", ja: "炭素費徴収規則と公告料率に基づき炭素費を試算します（削減クレジット控除を含む）。" },
     shape: carbonFeeShape,
     run: (a, { now }) => calculateCarbonFee(a, now),
   }),

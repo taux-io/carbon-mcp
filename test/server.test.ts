@@ -450,6 +450,15 @@ describe("calculate_carbon_fee", () => {
     expect((await post("/api/v1/carbon-fee", { annual_emissions_t: 30000, emission_year: 2025, rate_type: "general", high_carbon_leakage_period: 4 })).status).toBe(400);
     expect((await get("/api/v1/carbon-fee")).status).toBe(405);
   });
+
+  it("passes reduction credits through MCP and REST alike", async () => {
+    const args = { annual_emissions_t: 30000, emission_year: 2025, rate_type: "general", voluntary_offset_credits_t: 1000, foreign_credit_deduction_t: "100" };
+    const r = await call(args);
+    expect([r.isError, r.data.chargeable_emissions_t, r.data.fee_twd]).toEqual([false, "4400.000", "1320000"]);
+    const res = await post("/api/v1/carbon-fee", args);
+    expect(((await res.json()) as { fee_twd: string }).fee_twd).toBe("1320000");
+    expect((await post("/api/v1/carbon-fee", { ...args, early_action_credits_t: 10, emission_year: 2028 })).status).toBe(422);
+  });
 });
 
 describe("REST API", () => {

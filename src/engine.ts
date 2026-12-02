@@ -494,8 +494,8 @@ export function compare(baseline: CalcResult, comparison: CalcResult): Compariso
 }
 
 // ---------------------------------------------------------------------------
-// 碳費試算（《碳費收費辦法》第 3 至 6 條）。費率與參數由呼叫端傳入（reviewed.ts），這裡不寫死任何數值。
-// 第 7 至 11 條的增量抵換與減量額度扣除不在範圍內。
+// 碳費試算（《碳費收費辦法》第 3 至 6 條，及第 9 至 11 條的減量額度扣除）。費率與參數由呼叫端傳入（reviewed.ts），這裡不寫死任何數值。
+// 第 7、8 條扣的是年排放量（增量抵換、電力業供電），條文沒寫清楚上限與算法，不在範圍內。
 
 export type CarbonFeeRateType = "general" | "preferential_a" | "preferential_b";
 export type LeakagePeriod = 1 | 2 | 3;
@@ -508,12 +508,26 @@ export interface CarbonFeeInput {
   rate_type: CarbonFeeRateType;
   /** 經認定為高碳洩漏風險時的期別。不給就是非高碳洩漏風險（係數 1）。 */
   high_carbon_leakage_period?: LeakagePeriod;
+  /** 第 9 條第 1 項第 1 款：自願減量專案或抵換專案減量額度，公噸 CO2e。 */
+  voluntary_offset_credits_t?: string | number;
+  /** 第 9 條第 1 項第 2 款：先期專案減量額度，公噸 CO2e。 */
+  early_action_credits_t?: string | number;
+  /** 第 10 條：以國外減量額度申請扣除的收費排放量，公噸 CO2e。條文沒有每單位額度的扣除比率，所以收的是扣除量，不是額度數。 */
+  foreign_credit_deduction_t?: string | number;
+}
+
+export interface CreditDeduction {
+  requested_t: string;
+  cap_t: string;
+  applied_t: string;
+  /** 超過上限、這次不能扣的部分。 */
+  over_cap_t: string;
 }
 
 export interface CarbonFeeError {
   ok: false;
   error: {
-    code: "invalid_quantity" | "invalid_rate_type" | "invalid_period" | "fee_year_not_covered";
+    code: "invalid_quantity" | "invalid_rate_type" | "invalid_period" | "fee_year_not_covered" | "credit_not_allowed";
     message: string;
     details?: Record<string, unknown>;
   };
@@ -528,7 +542,15 @@ export interface CarbonFeeResult {
   annual_emissions_t: string;
   k_value_t: string | null;
   adjustment_coefficient: string | null;
-  /** 第 5 條第 4 項：四捨五入取至小數點後第三位。 */
+  /** 扣除減量額度前的收費排放量（第 5 條第 2 項），四捨五入取至小數點後第三位。 */
+  chargeable_emissions_before_deductions_t: string | null;
+  /** 第 9、10 條的扣除。沒有給額度或不是徵收對象時為 null。 */
+  deductions: {
+    domestic: (CreditDeduction & { items: { kind: "voluntary_or_offset_project" | "early_action_project"; credits_t: string; ratio: string; deduction_t: string; article: string }[] }) | null;
+    foreign: (CreditDeduction & { article: string }) | null;
+    total_applied_t: string;
+  } | null;
+  /** 扣除後的收費排放量，四捨五入取至小數點後第三位（第 5 條第 4 項）。 */
   chargeable_emissions_t: string | null;
   rate: { type: CarbonFeeRateType; value: string; unit: string };
   /** 第 5 條第 4 項：取至整數，小數點後無條件捨去。未達門檻時為 null，不是 0。 */
@@ -561,6 +583,17 @@ const feeError = (code: CarbonFeeError["error"]["code"], message: string, detail
 export function carbonFee(input: CarbonFeeInput, rates: readonly CarbonFeeRate[], reg: CarbonFeeRegulation, now: Date): CarbonFeeResult | CarbonFeeError {
   const emissions = parseDecimal(input.annual_emissions_t);
   if (!emissions) return feeError("invalid_quantity", "年排放量必須是非負的十進位數字（公噸 CO2e）。");
+  const creditFields = ["voluntary_offset_credits_t", "early_action_credits_t", "foreign_credit_deduction_t"] as const;
+  const badCredit = creditFields.find((f) => input[f] !== undefined && !parseDecimal(input[f]!));
+  if (badCredit) return feeError("invalid_quantity", `${badCredit} 必須是非負的十進位數字（公噸 CO2e）。`, { field: badCredit });
+  // 0 視同沒給：AI 用戶端常把選填欄位填 0，不能因此觸發額度的適用規則或產生空的扣除。
+  const credit = (f: (typeof creditFields)[number]) => {
+    const v = input[f] === undefined ? null : parseDecimal(input[f]!);
+    return v && v.gt(0) ? v : null;
+  };
+  const voluntary = credit("voluntary_offset_credits_t");
+  const early = credit("early_action_credits_t");
+  const foreign = credit("foreign_credit_deduction_t");
   if (!RATE_TYPES.includes(input.rate_type)) {
     return feeError("invalid_rate_type", "費率種類只能是 general、preferential_a 或 preferential_b。", { allowed: RATE_TYPES });
   }
@@ -582,8 +615,10 @@ export function carbonFee(input: CarbonFeeInput, rates: readonly CarbonFeeRate[]
   if (highLeakage) declared.push(`經中央主管機關核定自主減量計畫，並經審查認定為高碳洩漏風險，適用第${period}期排放量調整係數（第 6 條第 1 項）。`);
   const notes = [
     "徵收對象另須是依氣候變遷因應法第 21 條第 1 項公告應盤查登錄及查驗的排放源，且屬電力、燃氣供應業及製造業（第 3 條）；本服務不查證。",
-    "未計入第 7 至 11 條的增量抵換與減量額度扣除。",
+    "未計入第 7、8 條的年排放量扣除（增量抵換、生產電力事業提供電力消費之排放量）。",
   ];
+  const usesCredits = Boolean(voluntary || early || foreign);
+  if (foreign) declared.push(`以中央主管機關認可之國外減量額度申請扣除收費排放量 ${plain(foreign)} 公噸（第 10 條）；扣除量由使用者提供，本服務不換算額度數。`);
   if (highLeakage) notes.push("高碳洩漏風險的認定須於繳費當年度一月三十一日前申請（第 6 條第 3 項）。");
   if (input.emission_year >= now.getUTCFullYear()) notes.push("該排放年度尚未結束，結果是以目前公告費率所做的估算；費率每兩年檢討，可能調整。");
 
@@ -606,21 +641,67 @@ export function carbonFee(input: CarbonFeeInput, rates: readonly CarbonFeeRate[]
   };
 
   if (emissions.lt(reg.coverage_threshold_t)) {
+    if (usesCredits) notes.push("不是徵收對象，減量額度不適用。");
     return {
       ...common,
       covered: false,
       message: `年排放量未達 ${reg.coverage_threshold_t} 公噸 CO2e，依《碳費收費辦法》第 3 條不是碳費徵收對象。`,
       k_value_t: null,
       adjustment_coefficient: null,
+      chargeable_emissions_before_deductions_t: null,
+      deductions: null,
       chargeable_emissions_t: null,
       fee_twd: null,
     };
   }
 
+  // 額度的適用規則放在門檻判斷之後：不是徵收對象時一律回答「不是徵收對象」，不因額度種類回錯誤。
+  const cr = reg.credits;
+  const firstFeeYear = Math.min(...rates.map((r) => r.first_emission_year));
+  const lastEarlyYear = firstFeeYear + cr.early_action_years - 1;
+  if (early && input.emission_year > lastEarlyYear) {
+    return feeError("credit_not_allowed", `先期專案減量額度僅得於碳費開徵後之前${cr.early_action_years}年扣除（第 9 條第 2 項）；本服務將其對應為 ${firstFeeYear} 至 ${lastEarlyYear} 年的排放量（推論），${input.emission_year} 年不適用。`, { allowed_emission_years: [firstFeeYear, lastEarlyYear] });
+  }
+  if (foreign && highLeakage) {
+    return feeError("credit_not_allowed", "第 10 條第 1 項只允許非高碳洩漏風險事業以國外減量額度扣除收費排放量。");
+  }
+
   const k = highLeakage ? reg.k_value_high_leakage_t : reg.k_value_t;
   const coefficient = highLeakage ? reg.adjustment_by_period[period] : reg.adjustment_not_high_leakage;
   // 第 5 條第 4 項：收費排放量四捨五入取至小數點後第三位；碳費取至整數，小數點後無條件捨去。
-  const chargeable = emissions.minus(k).times(coefficient).round(3, Big.roundHalfUp);
+  const before = emissions.minus(k).times(coefficient).round(3, Big.roundHalfUp);
+
+  let deductions: CarbonFeeResult["deductions"] = null;
+  let chargeable = before;
+  if (usesCredits) {
+    const capped = (requested: Big, share: string): CreditDeduction => {
+      const cap = before.times(share);
+      const applied = requested.gt(cap) ? cap : requested;
+      return { requested_t: plain(requested), cap_t: plain(cap), applied_t: plain(applied), over_cap_t: plain(requested.minus(applied)) };
+    };
+    const earlyRatio = highLeakage ? cr.early_action_ratio_high_leakage : cr.early_action_ratio_not_high_leakage;
+    const items = [
+      ...(voluntary ? [{ kind: "voluntary_or_offset_project" as const, credits: voluntary, ratio: cr.voluntary_or_offset_ratio, article: "第 9 條第 1 項第 1 款" }] : []),
+      ...(early ? [{ kind: "early_action_project" as const, credits: early, ratio: earlyRatio, article: "第 9 條第 1 項第 2 款" }] : []),
+    ].map((i) => ({ kind: i.kind, credits_t: plain(i.credits), ratio: i.ratio, deduction_t: plain(i.credits.times(i.ratio)), article: i.article }));
+    const domestic = items.length
+      ? { ...capped(items.reduce((s, i) => s.plus(i.deduction_t), new Big(0)), cr.domestic_cap_share), items }
+      : null;
+    const foreignDeduction = foreign ? { ...capped(foreign, cr.foreign_cap_share), article: "第 10 條第 1 項" } : null;
+    const total = new Big(domestic?.applied_t ?? 0).plus(foreignDeduction?.applied_t ?? 0);
+    deductions = { domestic, foreign: foreignDeduction, total_applied_t: plain(total) };
+    chargeable = before.minus(total).round(3, Big.roundHalfUp);
+
+    common.inferences.push("扣除後的收費排放量同樣依第 5 條第 4 項四捨五入取至小數點後第三位；條文只規定收費排放量的取位，沒有另外規定扣除後的取位。");
+    common.inferences.push("10% 與 5% 的上限都以扣除前的收費排放量計算；國內上限比的是額度乘上扣除比率後的扣除量，不是額度數。條文寫「扣除上限不得超過事業收費排放量之百分之十（五）」，沒有另外說明。");
+    if (domestic && foreignDeduction) common.inferences.push("國內（第 9 條）與國外（第 10 條）的上限分開計算，合計最多扣除收費排放量的 15%；兩條各自規定上限，條文沒有合併上限。");
+    if (early) common.inferences.push(`先期專案額度的「碳費開徵後之前${cr.early_action_years}年」（第 9 條第 2 項）對應為 ${firstFeeYear} 至 ${lastEarlyYear} 年的排放量（${firstFeeYear + 1} 至 ${lastEarlyYear + 1} 年繳費），條文沒有明寫是排放年度還是繳費年度，兩種算法結果相同。`);
+    notes.push(`以減量額度扣除須於每年五月底前，檢具減量額度註銷證明文件，併同碳費申報向中央主管機關申請（第 11 條）。本服務不查證額度是否已取得或註銷。`);
+    notes.push("扣除比率與上限由中央主管機關定期檢討（第 9 條第 3 項、第 10 條第 2 項）。");
+    if (new Big(domestic?.over_cap_t ?? 0).gt(0) || new Big(foreignDeduction?.over_cap_t ?? 0).gt(0)) {
+      notes.push("申請的扣除量超過上限，超過的部分不扣。本服務只計算可扣的總量，不決定註銷哪些額度。");
+    }
+  }
   const feeTwd = chargeable.times(rateValue).round(0, Big.roundDown);
 
   return {
@@ -629,6 +710,8 @@ export function carbonFee(input: CarbonFeeInput, rates: readonly CarbonFeeRate[]
     message: null,
     k_value_t: k,
     adjustment_coefficient: coefficient,
+    chargeable_emissions_before_deductions_t: before.toFixed(3),
+    deductions,
     chargeable_emissions_t: chargeable.toFixed(3),
     fee_twd: plain(feeTwd),
   };

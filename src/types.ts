@@ -130,7 +130,7 @@ export interface CarbonFeeRate {
   document: { ref: string; published_date: string; gazette: string; url: string };
 }
 
-/** 《碳費收費辦法》第 3、5、6 條的參數。 */
+/** 《碳費收費辦法》第 3、5、6、9、10 條的參數。 */
 export interface CarbonFeeRegulation {
   version_date: string;
   version_ref: string;
@@ -140,4 +140,18 @@ export interface CarbonFeeRegulation {
   k_value_high_leakage_t: string;
   adjustment_by_period: Readonly<Record<1 | 2 | 3, string>>;
   adjustment_not_high_leakage: string;
+  /** 第 9、10 條的減量額度扣除比率與上限。 */
+  credits: {
+    /** 第 9 條第 1 項：國內減量額度扣除上限占收費排放量的比例。 */
+    domestic_cap_share: string;
+    /** 第 9 條第 1 項第 1 款：自願減量專案或抵換專案減量額度。 */
+    voluntary_or_offset_ratio: string;
+    /** 第 9 條第 1 項第 2 款：先期專案減量額度。 */
+    early_action_ratio_not_high_leakage: string;
+    early_action_ratio_high_leakage: string;
+    /** 第 9 條第 2 項：先期專案額度僅得於碳費開徵後之前幾年扣除。 */
+    early_action_years: number;
+    /** 第 10 條第 1 項：國外減量額度扣除上限占收費排放量的比例。 */
+    foreign_cap_share: string;
+  };
 }

@@ -74,6 +74,11 @@ try {
   const feeRes = await fetch(`${base}/api/v1/carbon-fee`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ annual_emissions_t: 30000, emission_year: 2025, rate_type: "general" }) });
   const fee = await feeRes.json();
   check("REST POST /api/v1/carbon-fee", feeRes.status === 200 && fee.fee_twd === "1500000", `fee_twd=${fee.fee_twd}`);
+
+  // 第 9 條：1,000 公噸自願減量額度 × 1.2 = 1,200，超過 10% 上限 500，只扣 500。
+  const creditRes = await fetch(`${base}/api/v1/carbon-fee`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ annual_emissions_t: 30000, emission_year: 2025, rate_type: "general", voluntary_offset_credits_t: 1000 }) });
+  const credit = await creditRes.json();
+  check("REST POST /api/v1/carbon-fee (credits)", creditRes.status === 200 && credit.fee_twd === "1350000" && credit.deductions?.domestic?.applied_t === "500", `fee_twd=${credit.fee_twd}`);
 } catch (e) {
   check("smoke run", false, e instanceof Error ? e.message : String(e));
 }
