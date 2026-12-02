@@ -6,16 +6,16 @@
 
 | 項目 | 狀態 |
 |---|---|
-| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.3.0，資料庫正常 |
-| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `2ddbb64`（0.3.0），之後的 commit 只改文件 |
-| Tag | `v0.3.0` 已推送（2026-12-02） |
-| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.3.0（2026-12-02 發布，`check-registry` 與 `server.json` 一致） |
+| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.3.1，資料庫正常 |
+| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `36f7f37`（0.3.1），之後的 commit 只改文件 |
+| Tag | `v0.3.1` 已推送（2026-12-02） |
+| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：0.3.0 已發布；0.3.1 的發布 workflow 停在 `mcp-registry` environment 等待核准（2026-12-02） |
 | 服務條款 | `https://carbon.taux.io/terms` 已上線（2026-11-13），每一頁頁尾都有連結，sitemap 有收錄 |
 | 含氟氣體係數 | 46 筆都是版本 3（使用限制列出四個接受 `refrigerant_blend` 的工具）；版本 1、2 保留在 `factor_versions` |
 | 排程 | `30 19 * * *`（台灣時間 03:30），只有這一條 |
 | 測試 | 9 個檔案、270 項通過 |
-| 每日檢查 | smoke 26 項（含 `/terms` 與碳費路由）。2026-12-02 對正式環境跑，只有「來源數為 6」那一項失敗，原因見「學到的事」第一條的補充 |
-| 資料來源健康 | `moea-electricity` 的 CSV 交叉檢查回 HTTP 403，標為 `stale`，只影響交叉檢查。`moenv-cfp` 在 2026-11-30 台灣時間 03:30 那次之後的排程都同步失敗，原因是來源把數值欄位 `coe` 改名為 `coe_value`；0.3.1 修正，部署並跑過排程後才會恢復 |
+| 每日檢查 | smoke 26 項（含 `/terms` 與碳費路由）。2026-12-02 部署 0.3.1 並觸發排程後全部通過 |
+| 資料來源健康 | `moea-electricity` 的 CSV 交叉檢查回 HTTP 403，標為 `stale`，只影響交叉檢查。`moenv-cfp` 在 2026-11-30 台灣時間 03:30 那次之後的排程都同步失敗，原因是來源把數值欄位 `coe` 改名為 `coe_value`；0.3.1 修正。2026-12-02 用暫時的每分鐘排程觸發同步，1,188 筆成功，健康狀態回到 `ok`，之後已改回每日排程 |
 
 ## 這一輪做了什麼
 
