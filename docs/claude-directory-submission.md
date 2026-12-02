@@ -1,10 +1,10 @@
 # Claude Directory 送件內容
 
-這份文件收集送件時要填的內容，每一段都可以直接複製。整理日期：2026-11-13，對應版本 0.2.5。
+這份文件收集送件時要填的內容，每一段都可以直接複製。整理日期：2026-11-13，對應版本 0.2.5；2026-12-02 更新到 0.3.0（工具清單加入 `calculate_carbon_fee`，共 14 個）。
 
 表單的實際欄位名稱與字數限制，這份文件沒有查證。內容依「名稱、簡介、端點、隱私權頁、工具、示範問句」整理，並準備了長短兩種簡介，方便依欄位長度挑選。
 
-所有數字與行為都在 2026-11-13 對正式環境實測過。服務更新後要重新核對，尤其是工具數量與示範問句的答案。
+所有數字與行為都在 2026-11-13 對正式環境實測過；示範二的 5,592 kgCO2e 在 2026-12-02 由 smoke 對 0.3.0 再確認一次。服務更新後要重新核對，尤其是工具數量與示範問句的答案。
 
 ## 1. 服務名稱
 
@@ -292,7 +292,7 @@ Our office air conditioner uses R-32 refrigerant with a 20 kg charge. What are t
 送件當天重新確認：
 
 ```bash
-npm run smoke -- https://carbon.taux.io          # 應全部通過，工具數 13
+npm run smoke -- https://carbon.taux.io          # 應全部通過，工具數 14、來源數 6
 npm run check-concepts -- https://carbon.taux.io
 npm run check-registry                           # 應顯示與 server.json 一致
 curl -s https://carbon.taux.io/health            # 版本與 database: ok
