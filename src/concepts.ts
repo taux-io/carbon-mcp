@@ -94,7 +94,7 @@ export const CONCEPTS: Concept[] = [
   // 官方名稱「不鏽鋼」「不銹鋼」兩種寫法都有，說其中一個就兩個都列。沒有名稱含「鋼管」的係數，鋼管對到焊接管。
   {
     id: "steel", label: "鋼鐵",
-    terms: ["鋼材", "鋼鐵", "鋼筋", "不鏽鋼", "不銹鋼", "鋼板", "鋼捲", "鋼管", "steel"],
+    terms: ["鋼材", "鋼鐵", "鋼筋", "不鏽鋼", "不銹鋼", "鋼板", "鋼捲", "鋼管", "馬口鐵", "鍍錫鋼板", "tinplate", "steel"],
     selectors: [
       ...footprint("鋼筋", "鋼胚"),
       named("不鏽鋼", "不銹鋼"),
@@ -102,11 +102,27 @@ export const CONCEPTS: Concept[] = [
       named("鋼板"),
       named("鋼捲"),
       named("焊接管", "鋼管"),
+      named("馬口鐵", "鍍錫鋼板", "tinplate"),
       broad("鋼"),
     ],
   },
-  { id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "paper"], selectors: [...footprint("影印紙", "衛生紙"), broad("紙")] },
-  { id: "packaging", label: "包裝材料", terms: ["包材", "包裝", "紙箱", "膠帶", "封箱膠帶", "packaging"], selectors: footprint("紙箱", "瓦楞", "膠帶", "鋁箔") },
+  // 「銅版紙」是塗布紙，官方沒有它的係數；列在這裡，才不會因為含「銅」被當成銅材。
+  { id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "銅版紙", "paper"], selectors: [...footprint("影印紙", "衛生紙"), broad("紙")] },
+  // 不用「鋁箔」：官方名稱含「鋁箔」的全是鋁箔包飲料與沐浴乳（以包計），沒有鋁箔材料本身。
+  {
+    id: "packaging", label: "包裝材料",
+    terms: [
+      "包材", "包裝", "紙箱", "膠帶", "封箱膠帶", "紙盒", "紙餐盒", "紙容器", "伸縮膜", "拉伸膜", "棧板膜",
+      "保麗龍", "發泡塑膠", "EPS", "PET瓶", "packaging", "stretch film",
+    ],
+    selectors: [
+      ...footprint("紙箱", "瓦楞", "膠帶"),
+      named("食品包裝紙容器", "紙盒", "紙餐盒", "紙容器"),
+      named("伸縮膜", "拉伸膜", "棧板膜", "stretch film"),
+      named("發泡聚苯乙烯", "保麗龍", "發泡塑膠", "EPS"),
+      named("寶特瓶瓶身", "PET瓶"),
+    ],
+  },
   // 水性水泥漆是油漆，名稱含「水泥」但不是水泥，列在「油漆與塗料」。
   {
     id: "cement", label: "水泥與混凝土", terms: ["水泥", "混凝土", "瀝青", "柏油", "cement", "concrete", "asphalt"],

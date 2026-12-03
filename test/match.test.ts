@@ -80,6 +80,16 @@ const CFP_FIXTURE = [
   cfp("冷軋塗漆鋼捲", "1", "公斤(kg)"),
   cfp("PVC塑膠管、PVC板", "1", "公斤(kg)"),
   cfp("人身保險服務", "1", "件"),
+  cfp("單層瓦楞紙箱(加權平均)", "1", "公斤(kg)"),
+  cfp("奶茶(250ml，鋁箔包裝)", "1", "包"),
+  cfp("食品包裝紙容器", "1", "公斤(kg)"),
+  cfp("食品包裝紙容器", "2", "平方公尺(m2)"),
+  cfp("伸縮膜(LLDPE)", "1", "公斤(kg)"),
+  cfp("發泡聚苯乙烯", "1", "公斤(kg)"),
+  cfp("馬口鐵", "1", "公斤(kg)"),
+  cfp("馬口鐵（鍍錫鋼板）", "1", "公斤(kg)"),
+  cfp("寶特瓶瓶身", "1", "公斤(kg)"),
+  cfp("純銅線", "1", "公斤(kg)"),
   cfp("再生料-廢冰箱-廢R12冷媒", "1", "公斤(kg)"),
   cfp("再生料-廢電視機暨廢顯示器-錐管玻璃", "1", "公斤(kg)"),
   cfp("再生料-廢電子電器暨廢資訊物品-廢鋁", "1", "公斤(kg)"),
@@ -403,7 +413,7 @@ describe("freight", () => {
 
 describe("steel, chemicals and edible oil", () => {
   it("narrows steel plate, coil and pipe purchases", async () => {
-    expect(names(await match("鋼板採購"))).toEqual(["鋼板"]);
+    expect(names(await match("鋼板採購")).sort()).toEqual(["鋼板", "馬口鐵（鍍錫鋼板）"]);
     expect(names(await match("鋼捲採購")).sort()).toEqual(["不鏽鋼冷軋鋼捲", "冷軋塗漆鋼捲", "熱軋鋼捲"]);
     expect(names(await match("鋼管採購"))).toEqual(["不銹鋼焊接管"]);
   });
@@ -524,6 +534,54 @@ describe("life insurance", () => {
       const r = await matchActivity(db, { description });
       expect(r.ok, description).toBe(false);
     }
+  });
+});
+
+describe("packaging materials and coated paper", () => {
+  it("treats coated paper as paper, not copper", async () => {
+    const r = await match("銅版紙", { limit: 25 });
+    expect(r.matched_concepts).toEqual(["紙"]);
+    expect(names(r)).toContain("原生木漿影印紙");
+    expect(names(r)).not.toContain("純銅線");
+  });
+
+  it("does not list drinks in foil packs as packaging material", async () => {
+    // 官方名稱含「鋁箔」的全是鋁箔包飲料與沐浴乳，沒有鋁箔材料本身。
+    for (const description of ["包材", "包裝材料費"]) {
+      const n = names(await match(description, { limit: 25 }));
+      expect(n).toContain("單層瓦楞紙箱(加權平均)");
+      expect(n).not.toContain("奶茶(250ml，鋁箔包裝)");
+    }
+  });
+
+  it("maps paper containers, stretch film, foam and PET bottles", async () => {
+    const cases: [string, string[]][] = [
+      ["紙盒", ["食品包裝紙容器"]],
+      ["紙餐盒採購", ["食品包裝紙容器"]],
+      ["食品紙容器", ["食品包裝紙容器"]],
+      ["伸縮膜", ["伸縮膜(LLDPE)"]],
+      ["棧板膜", ["伸縮膜(LLDPE)"]],
+      ["保麗龍", ["發泡聚苯乙烯"]],
+      ["EPS 緩衝材", ["發泡聚苯乙烯"]],
+      ["PET瓶", ["寶特瓶瓶身"]],
+    ];
+    for (const [description, expected] of cases) {
+      const r = await match(description);
+      expect(r.matched_concepts, description).toEqual(["包裝材料"]);
+      expect([...new Set(names(r))], description).toEqual(expected);
+    }
+  });
+
+  it("lists the new packaging materials under packaging in general", async () => {
+    const n = names(await match("包材", { limit: 25 }));
+    expect(n).toEqual(expect.arrayContaining(["食品包裝紙容器", "伸縮膜(LLDPE)", "發泡聚苯乙烯", "寶特瓶瓶身"]));
+  });
+
+  it("maps tinplate to the 馬口鐵 factors under steel", async () => {
+    const r = await match("馬口鐵");
+    expect(r.matched_concepts).toEqual(["鋼鐵"]);
+    expect(names(r).sort()).toEqual(["馬口鐵", "馬口鐵（鍍錫鋼板）"]);
+    expect(names(await match("鍍錫鋼板"))).toEqual(expect.arrayContaining(["馬口鐵", "馬口鐵（鍍錫鋼板）"]));
   });
 });
 
