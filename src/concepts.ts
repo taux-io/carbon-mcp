@@ -87,6 +87,8 @@ export const CONCEPTS: Concept[] = [
     terms: ["塑膠原料", "塑膠粒", "塑膠", "塑料", "垃圾袋", "plastic"],
     selectors: [...footprint("聚丙烯", "聚乙烯", "聚氯乙烯", "聚苯乙烯", "聚對苯二甲酸", "聚碳酸酯", "PET", "ABS"), broad("塑膠")],
   },
+  // 官方只有人身保險服務（以件計，只能查）。「保險費」不列：常是產險（火險、車險），官方沒有產險係數；勞健保是社會保險。
+  { id: "life-insurance", label: "人身保險", terms: ["人身保險", "壽險", "團體保險", "團保", "員工保險", "life insurance"], selectors: footprint("人身保險") },
   // 官方只有 PVC 管。「水管」也可能是金屬管，由使用者確認。
   { id: "plastic-pipe", label: "塑膠管", terms: ["水管", "PVC管", "塑膠管", "PVC pipe"], selectors: footprint("PVC塑膠管") },
   // 官方名稱「不鏽鋼」「不銹鋼」兩種寫法都有，說其中一個就兩個都列。沒有名稱含「鋼管」的係數，鋼管對到焊接管。

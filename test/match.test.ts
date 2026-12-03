@@ -79,6 +79,7 @@ const CFP_FIXTURE = [
   cfp("密級配瀝青混凝土(混和料比例1.9％)", "1", "公斤(kg)"),
   cfp("冷軋塗漆鋼捲", "1", "公斤(kg)"),
   cfp("PVC塑膠管、PVC板", "1", "公斤(kg)"),
+  cfp("人身保險服務", "1", "件"),
   cfp("再生料-廢冰箱-廢R12冷媒", "1", "公斤(kg)"),
   cfp("再生料-廢電視機暨廢顯示器-錐管玻璃", "1", "公斤(kg)"),
   cfp("再生料-廢電子電器暨廢資訊物品-廢鋁", "1", "公斤(kg)"),
@@ -503,6 +504,25 @@ describe("garbage bags and plastic pipes", () => {
       const r = await match(description);
       expect(r.matched_concepts, description).toEqual(["塑膠管"]);
       expect(names(r), description).toEqual(["PVC塑膠管、PVC板"]);
+    }
+  });
+});
+
+describe("life insurance", () => {
+  it("maps life and group insurance to the life insurance service, lookup only", async () => {
+    for (const description of ["人身保險", "壽險保費", "團體保險", "員工團保", "員工保險"]) {
+      const r = await match(description);
+      expect(r.matched_concepts, description).toEqual(["人身保險"]);
+      expect(names(r), description).toEqual(["人身保險服務"]);
+      expect(r.candidates[0].unit_fit, description).toBe("lookup_only");
+    }
+  });
+
+  it("does not map insurance premiums in general or social insurance", async () => {
+    // 保險費常是產險（火險、車險），官方沒有產險係數；勞健保是社會保險，不是人身保險服務。
+    for (const description of ["保險費", "勞健保"]) {
+      const r = await matchActivity(db, { description });
+      expect(r.ok, description).toBe(false);
     }
   });
 });
