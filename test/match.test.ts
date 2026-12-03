@@ -304,6 +304,27 @@ describe("office consumables and equipment", () => {
   });
 });
 
+describe("literal search through official aliases", () => {
+  const categories = async (query: string) => {
+    const r = await search(db, { query, limit: 50 });
+    if (!("factors" in r)) throw new Error("expected a search result");
+    return new Set(r.factors.map((f) => f.category));
+  };
+
+  it("does not return tap water for 飲用水, whose 用水 is only part of a longer term", async () => {
+    const r = await search(db, { query: "飲用水", limit: 50 });
+    if (!("factors" in r)) throw new Error("expected a search result");
+    expect(r.factors.map((f) => f.name)).toEqual(["包裝飲用水"]);
+    expect(r.total).toBe(1);
+  });
+
+  it("still finds tap water and electricity when the alias is the user's own word", async () => {
+    expect(await categories("辦公室用水")).toContain("water");
+    expect(await categories("自來水")).toContain("water");
+    expect(await categories("辦公室一年的用電")).toContain("electricity");
+  });
+});
+
 describe("refrigerants", () => {
   it("maps air conditioning to refrigerant GWP factors and asks which refrigerant and on what basis", async () => {
     const m = await match("辦公室冷氣冷媒補充", { unit: "kg" });

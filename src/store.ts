@@ -4,6 +4,7 @@
  * 寫入只有 upsertSources 與 upsertFactors 兩個入口，而且只有排程（scheduled）會呼叫它們；
  * HTTP 與 MCP 的路徑只用下半部的查詢函式。
  */
+import { claimedTerms } from "./concepts";
 import type { DataSource, Factor, SourceDocument, StoredFactor } from "./types";
 import { normalizeDeclaredUnit } from "./units";
 
@@ -231,6 +232,8 @@ const CODE_LIKE = /^(?=.*\d)[a-z0-9][a-z0-9.-]*$/;
  * 另外，如果整句話裡包含某筆係數的中文別名（「辦公室一年的用電」含「用電」），也算符合。
  * 這條只認兩個字以上的中文別名：單字（「水」會配到「水泥」）與英文（"water" 會配到 "wastewater"）
  * 當成子字串比對會給出不相干的結果，而這個服務的承諾是查不到就說查不到。
+ * 別名只出現在查詢裡一個更長的說法之內時也不算：「飲用水」含自來水的別名「用水」，但說的不是自來水。
+ * 「更長的說法」取自用詞對照表（concepts.ts）在查詢裡認出的詞。
  */
 export async function searchFactors(db: D1Database, p: SearchParams): Promise<{ total: number; items: StoredFactor[] }> {
   const where: string[] = ["status = 'current'"];
@@ -251,8 +254,12 @@ export async function searchFactors(db: D1Database, p: SearchParams): Promise<{ 
         return "search_text LIKE ? ESCAPE '\\'";
       })
       .join(" AND ");
-    where.push(`((${all}) OR EXISTS (SELECT 1 FROM json_each(emission_factors.aliases) WHERE length(json_each.value) >= 2 AND json_each.value GLOB '*[^ -~]*' AND instr(?, lower(json_each.value)) > 0))`);
-    binds.push(...tokenBinds, q);
+    where.push(
+      `((${all}) OR EXISTS (SELECT 1 FROM json_each(emission_factors.aliases) a
+         WHERE length(a.value) >= 2 AND a.value GLOB '*[^ -~]*' AND instr(?, lower(a.value)) > 0
+           AND NOT EXISTS (SELECT 1 FROM json_each(?) c WHERE length(c.value) > length(a.value) AND instr(c.value, lower(a.value)) > 0)))`,
+    );
+    binds.push(...tokenBinds, q, JSON.stringify(claimedTerms(q)));
   }
   if (p.category) (where.push("category = ?"), binds.push(p.category));
   if (p.factor_type) (where.push("factor_type = ?"), binds.push(p.factor_type));

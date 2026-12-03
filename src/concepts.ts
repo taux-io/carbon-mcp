@@ -165,12 +165,11 @@ function scan(description: string) {
 }
 
 /**
- * 這個字是否只出現在描述裡另一個更長的說法之內（「飲用水」裡的「用水」）。
- * 官方係數的別名直接比對描述時用它，免得「飲用水」靠自來水的別名「用水」把自來水帶進來。
+ * 描述裡認出了哪些說法（小寫）。搜尋用它判斷官方別名是不是只出現在更長的說法之內：
+ * 「飲用水」裡的「用水」不是在說自來水。
  */
-export function insideLongerTerm(description: string, word: string): boolean {
-  const w = word.toLowerCase();
-  return scan(description).claimed.some((t) => t.length > w.length && t.includes(w));
+export function claimedTerms(description: string): string[] {
+  return scan(description).claimed;
 }
 
 /**
