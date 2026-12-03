@@ -172,6 +172,18 @@ const CFP_FIXTURE = [
   cfp("低密度聚乙烯(LDPE)", "1", "公斤(kg)"),
   cfp("聚醯胺6", "1", "公斤(kg)"),
   cfp("聚醯胺66(尼龍66)", "1", "公斤(kg)"),
+  cfp("再生影印紙", "1", "公斤(kg)"),
+  cfp("門窗鋁框", "1", "公斤(kg)"),
+  cfp("門窗鋁框", "1", "平方公尺(m2)"),
+  cfp("黑咖啡", "1", "杯"),
+  cfp("咖啡菇(秀珍菇)", "1", "盒"),
+  cfp("單晶矽太陽能電池", "1", "片"),
+  cfp("單結晶矽電池(6吋)", "1", "片"),
+  cfp("電池感應式水龍頭(HB-4100LR)", "1", "公斤(kg)"),
+  cfp("再生料-廢乾電池-鋅", "1", "公斤(kg)"),
+  cfp("筆記型電腦包裝紙箱(三層一浪)", "1", "個"),
+  cfp("筆記型電腦觸控板", "1", "片"),
+  cfp("聚氯乙烯(膠膜，膠布，電線電纜用)", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -267,8 +279,8 @@ describe("which candidates are shown when there are more than the limit", () => 
 describe("unit fit", () => {
   it("ranks usable candidates first and still shows why the others are not usable", async () => {
     const m = await match("影印紙", { unit: "kg" });
-    expect(m.candidates.map((c) => [c.factor.unit, c.unit_fit])).toEqual([["公斤(kg)", "compatible"], ["包", "lookup_only"]]);
-    expect(m.candidates[1].next_step).toContain("不能用本服務計算");
+    expect(m.candidates.map((c) => [c.factor.unit, c.unit_fit])).toEqual([["公斤(kg)", "compatible"], ["公斤(kg)", "compatible"], ["包", "lookup_only"]]);
+    expect(m.candidates[2].next_step).toContain("不能用本服務計算");
   });
 
   it("marks a per-kWh factor incompatible with litres and convertible from MWh", async () => {
@@ -286,7 +298,7 @@ describe("unit fit", () => {
 
 describe("specific versus general wording", () => {
   it("returns only the named item when the description names one", async () => {
-    expect(names(await match("影印紙"))).toEqual(["原生木漿影印紙", "原生木漿影印紙"]);
+    expect(names(await match("影印紙")).sort()).toEqual(["再生影印紙", "原生木漿影印紙", "原生木漿影印紙"]);
   });
 
   it("expands a general word to the whole family", async () => {
@@ -425,7 +437,7 @@ describe("office consumables and equipment", () => {
 
   it("maps a laptop purchase to the laptop factors, which are per unit and cannot be calculated", async () => {
     const m = await match("採購筆電 5 台");
-    expect(names(m).sort()).toEqual(["筆記型電腦(11.6吋)", "筆記型電腦鍵盤"]);
+    expect(names(m)).toEqual(["筆記型電腦(11.6吋)"]);
     expect(m.candidates.every((c) => c.unit_fit === "lookup_only")).toBe(true);
   });
 
@@ -975,5 +987,67 @@ describe("term table", () => {
   it("suggests nothing for a query that already names an official word or matches no concept", () => {
     expect(relatedTerms("聚丙烯")).toEqual([]);
     expect(relatedTerms("員工旅遊")).toEqual([]);
+  });
+});
+
+describe("copy paper, aluminium windows, gear oil and coffee; batteries, laptop parts and cable resin that are not what was asked", () => {
+  const none = async (d: string) => {
+    const r = await matchActivity(db, { description: d });
+    expect(r.ok, d).toBe(false);
+  };
+
+  it("maps A4 paper and similar to copy paper only", async () => {
+    for (const d of ["A4紙", "A3紙 10 包", "列印紙", "影印用紙", "copy paper"]) {
+      expect(names(await match(d)).sort(), d).toEqual(["再生影印紙", "原生木漿影印紙", "原生木漿影印紙"]);
+    }
+  });
+
+  it("maps aluminium windows and doors to window frames, not ingots or recycled aluminium", async () => {
+    for (const d of ["鋁門窗", "鋁窗更換", "鋁門", "門窗工程"]) {
+      expect(names(await match(d)), d).toEqual(["門窗鋁框", "門窗鋁框"]);
+    }
+    expect(names(await match("鋁材"))).toContain("鋁錠");
+  });
+
+  it("maps gear and hydraulic oil to lubricating oil", async () => {
+    for (const d of ["齒輪油", "液壓油", "油壓油"]) {
+      const m = await match(d);
+      expect(m.matched_concepts, d).toEqual(["潤滑油"]);
+      expect(names(m), d).toContain("潤滑油(未燃燒，2022)");
+    }
+  });
+
+  it("maps coffee to black coffee and leaves out coffee mushrooms; beans and grounds find nothing", async () => {
+    for (const d of ["咖啡", "美式咖啡", "coffee"]) expect(names(await match(d)), d).toEqual(["黑咖啡"]);
+    expect(names(await match("咖啡菇"))).toEqual(["咖啡菇(秀珍菇)"]);
+    for (const d of ["咖啡豆", "咖啡粉"]) await none(d);
+  });
+
+  it("finds nothing for vehicle urea solution, which is not solid urea", async () => {
+    for (const d of ["尿素水", "車用尿素"]) await none(d);
+    expect(names(await match("尿素"))).toEqual(["尿素"]);
+  });
+
+  it("does not list solar cells or a battery-powered faucet for batteries", async () => {
+    for (const d of ["電池", "乾電池", "鋰電池"]) {
+      const r = await matchActivity(db, { description: d });
+      if (r.ok) throw new Error(`expected nothing for ${d}, got ${names(r).join()}`);
+      expect(r.error.code, d).toBe("no_candidates");
+    }
+    const dry = await matchActivity(db, { description: "乾電池" });
+    if (!dry.ok) expect(dry.error.message).toContain("再生料-廢乾電池-鋅");
+    expect(names(await match("太陽能電池"))).toEqual(["單晶矽太陽能電池"]);
+    expect(names(await match("電池感應式水龍頭"))).toEqual(["電池感應式水龍頭(HB-4100LR)"]);
+  });
+
+  it("lists the laptop itself, not its packaging or parts, unless a part is named", async () => {
+    for (const d of ["筆電", "電腦"]) expect(names(await match(d)), d).toEqual(["筆記型電腦(11.6吋)"]);
+    expect(names(await match("筆電鍵盤"))).toContain("筆記型電腦鍵盤");
+    for (const d of ["電腦設備", "桌上型電腦", "電腦主機", "電腦螢幕"]) await none(d);
+  });
+
+  it("finds nothing for wire and cable instead of the PVC resin made for them", async () => {
+    for (const d of ["電線", "電纜", "電線電纜"]) await none(d);
+    expect(names(await match("電線電纜用聚氯乙烯"))).toContain("聚氯乙烯(膠膜，膠布，電線電纜用)");
   });
 });

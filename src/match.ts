@@ -150,11 +150,12 @@ export async function matchActivity(db: D1Database, p: MatchParams) {
   const excluded = excludedWords(concepts, p.description).map((w) => w.toLowerCase());
   const recycledOnly: string[] = [];
   for (const f of direct.items) {
-    if (excluded.some((w) => f.name.toLowerCase().includes(w))) continue;
+    // 先判斷再生料：「電池」排除了再生料，但查不到時仍要說明名稱含它的只有廢乾電池的再生料。
     if (onlyRecycledSource(f.name, p.description)) {
       recycledOnly.push(f.name);
       continue;
     }
+    if (excluded.some((w) => f.name.toLowerCase().includes(w))) continue;
     found.set(f.id, { factor: f, order: -1, via: "名稱或別名直接符合" });
   }
 

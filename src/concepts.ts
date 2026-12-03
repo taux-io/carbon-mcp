@@ -50,6 +50,7 @@ const fp = (keyword: string): Selector => ({ category: "product_footprint", keyw
 // 名稱含這個字、但東西不是它的：字只出現在包裝說明裡（「紙箱包裝」「PET包裝」「玻璃瓶裝」），
 // 或是另一個東西的名稱（「衛生紙架」「鋁質水泥」「多元氯化鋁」「貨車(柴油)」）。不用「包裝」當排除字：
 // 「食品包裝紙容器」「筆記型電腦包裝紙箱」是真的包材。
+const COPY_PAPER = ["A4紙", "A3紙", "列印紙", "影印用紙", "copy paper", "printer paper"];
 const NOT_PAPER = ["紙架", "紙箱包裝", "紙袋裝", "罐裝", "瓶裝"];
 // 柴油不排除「車」：「公務車柴油」的描述含「車」，排除就會失效。
 const NOT_FUEL = ["貨車", "客車", "遊覽車", "垃圾車", "運輸服務"];
@@ -165,7 +166,11 @@ export const CONCEPTS: Concept[] = [
     ],
   },
   // 「銅版紙」是塗布紙，官方沒有它的係數；列在這裡，才不會因為含「銅」被當成銅材。
-  { id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "銅版紙", "paper"], selectors: [fp("影印紙"), excluding(fp("衛生紙"), ...NOT_PAPER), excluding(broad("紙"), ...NOT_PAPER)] },
+  // A4紙、列印紙這些說的是影印紙，只取影印紙，不展開到衛生紙。
+  {
+    id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "銅版紙", "paper", ...COPY_PAPER],
+    selectors: [named("影印紙", ...COPY_PAPER), excluding(fp("衛生紙"), ...NOT_PAPER), excluding(broad("紙"), ...NOT_PAPER)],
+  },
   // 不用「鋁箔」：官方名稱含「鋁箔」的全是鋁箔包飲料與沐浴乳（以包計），沒有鋁箔材料本身。
   {
     id: "packaging", label: "包裝材料",
@@ -189,6 +194,8 @@ export const CONCEPTS: Concept[] = [
   },
   // 官方只有水性水泥漆一種油漆。
   { id: "paint", label: "油漆與塗料", terms: ["油漆", "塗料", "水泥漆", "乳膠漆", "噴漆", "paint", "coating"], selectors: footprint("水泥漆") },
+  // 鋁門窗只取門窗鋁框，不列鋁錠與再生鋁。
+  { id: "aluminium-window", label: "門窗鋁框", terms: ["鋁門窗", "鋁窗", "鋁門", "門窗"], selectors: footprint("門窗鋁框") },
   { id: "aluminium", label: "鋁", terms: ["鋁材", "鋁", "aluminium", "aluminum"], selectors: [excluding(fp("鋁"), "鋁箔包裝", "鋁質", "氯化鋁", "氫氧化鋁")] },
   { id: "glass", label: "玻璃", terms: ["玻璃", "glass"], selectors: [excluding(fp("玻璃"), "玻璃瓶裝")] },
   { id: "copper", label: "銅", terms: ["銅材", "銅", "copper"], selectors: footprint("銅") },
@@ -249,9 +256,13 @@ export const CONCEPTS: Concept[] = [
     selectors: footprint("洗手乳", "洗碗精", "洗潔精", "洗衣粉"),
   },
   // 名稱含「潤滑油」的也有再生料（廢潤滑油），一併列出，由使用者排除。
-  { id: "lubricant", label: "潤滑油", terms: ["潤滑油", "機油", "lubricant", "engine oil"], selectors: footprint("潤滑油") },
-  // 官方只有一款 11.6 吋筆電與它的零件、包材，都以件數計。「電腦設備」不對到這裡：桌機、螢幕、伺服器都沒有係數，帶出筆電會誤導。
-  { id: "laptop", label: "筆記型電腦", terms: ["筆電", "筆記型電腦", "laptop", "notebook computer"], selectors: footprint("筆記型電腦") },
+  { id: "lubricant", label: "潤滑油", terms: ["潤滑油", "機油", "齒輪油", "液壓油", "油壓油", "lubricant", "engine oil", "gear oil", "hydraulic oil"], selectors: footprint("潤滑油") },
+  // 官方只有一款 11.6 吋筆電與它的零件、包材，都以件數計；說「筆電」「電腦」只列筆電本身，點名零件才列零件。
+  // 「電腦設備」「桌上型電腦」這類說法放在 NOT_TERMS：桌機、螢幕、伺服器都沒有係數，帶出筆電會誤導。
+  {
+    id: "laptop", label: "筆記型電腦", terms: ["筆電", "筆記型電腦", "電腦", "laptop", "notebook computer"],
+    selectors: [excluding(fp("筆記型電腦"), "包裝紙箱", "照相機模組", "觸控板", "鍵盤", "電源線")],
+  },
   // 官方只有紙碗、紙盤；塑膠餐具、免洗筷、紙杯都沒有係數。「paper plate」要單獨列，否則會被當成紙張的「paper」。
   {
     id: "disposable-tableware", label: "免洗餐具",
@@ -320,6 +331,12 @@ export const CONCEPTS: Concept[] = [
   { id: "soap", label: "香皂", terms: ["肥皂", "soap"], selectors: footprint("香皂") },
   // 官方沒有毛巾的係數，名稱含「毛巾」的都是毛巾架；說「毛巾」查不到，不列毛巾架。
   { id: "towel", label: "毛巾", terms: ["毛巾", "towel"], selectors: [excluding(fp("毛巾"), "毛巾架")] },
+  // 官方只有杯裝黑咖啡（只能查）。名稱含「咖啡」的其他係數都是咖啡菇；咖啡豆、咖啡粉放在 NOT_TERMS，不拿杯裝咖啡代替。
+  { id: "coffee", label: "黑咖啡", terms: ["咖啡", "coffee"], selectors: [excluding(fp("黑咖啡"), "咖啡菇")] },
+  // 官方沒有電池本身的係數（只有廢乾電池的再生料）。名稱含「電池」的是太陽能電池、光電模組與感應式水龍頭，說「電池」不列它們，也不列再生料。
+  { id: "battery", label: "電池", terms: ["電池", "乾電池", "鋰電池", "battery"], selectors: [excluding(fp("電池"), "太陽", "矽電池", "水龍頭", "再生料")] },
+  // 官方沒有電線電纜的係數，名稱含「電線」的只有做電線用的聚氯乙烯原料。
+  { id: "cable", label: "電線電纜", terms: ["電線", "電纜"], selectors: [excluding(fp("電線"), "電線電纜用")] },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   // 不用「焚化」當 selector：官方的焚化處理服務名稱都含「廢棄物」，而含「焚化」的另一筆是鹽酸（廢液焚化回收法），是化學品。
   {
@@ -349,6 +366,10 @@ const NOT_TERMS = [
   "茶葉蛋",
   // 酒精棉片是產品，不是以公斤計的乙醇；有機肥不是化學肥料。
   "酒精棉", "有機肥",
+  // 車用尿素水是 32.5% 的尿素水溶液，不是固體尿素；咖啡豆、咖啡粉不是杯裝咖啡；咖啡菇是菇。
+  "尿素水", "車用尿素", "咖啡豆", "咖啡粉", "咖啡菇", "coffee bean",
+  "電腦設備", "桌上型電腦", "電腦主機", "電腦螢幕", "電腦周邊",
+  "太陽能電池", "矽電池",
   ...Object.values(LOOKALIKES).flat(),
 ];
 
