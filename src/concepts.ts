@@ -25,6 +25,11 @@ export interface Concept {
   label: string;
   /** 使用者的說法。出現在描述裡就算符合（不分大小寫）。 */
   terms: string[];
+  /**
+   * 只說明場合的說法（「出差」「差旅」）。描述裡沒有別的品項時才算符合；
+   * 「出差住飯店」要的是住宿，「出差加油」要的是汽油，不是把旅客運輸也列進來。
+   */
+  occasionTerms?: string[];
   selectors: Selector[];
 }
 
@@ -83,10 +88,11 @@ export const CONCEPTS: Concept[] = [
   { id: "freight", label: "貨物運輸", terms: ["貨運", "運費", "物流", "運輸", "freight", "shipping"], selectors: [...footprint("貨車", "海運貨物", "鐵路"), broad("運輸")] },
   {
     id: "passenger-travel", label: "差旅與通勤（旅客運輸）",
+    occasionTerms: ["差旅", "出差", "business travel"],
     terms: [
-      "差旅", "出差", "通勤", "高鐵", "台鐵", "臺鐵", "火車", "公車", "客運", "機票", "搭機", "飛機",
+      "通勤", "高鐵", "台鐵", "臺鐵", "火車", "公車", "客運", "機票", "搭機", "飛機",
       "計程車", "自駕", "開車", "搭船", "船票", "渡輪",
-      "business travel", "commute", "commuting", "taxi", "ferry",
+      "commute", "commuting", "taxi", "ferry",
     ],
     selectors: [
       named("高速鐵路運輸服務", "高鐵"),
@@ -111,10 +117,16 @@ export const CONCEPTS: Concept[] = [
   { id: "waste", label: "廢棄物處理", terms: ["廢棄物", "垃圾", "清運", "waste"], selectors: footprint("廢棄物", "焚化", "掩埋") },
 ];
 
+interface TermOwner { concept: Concept; occasion: boolean }
+
 /** 每個說法屬於哪些概念（「水電費」「瓦斯」屬於兩個），長的在前。 */
-const TERMS_LONGEST_FIRST: [string, Concept[]][] = (() => {
-  const owners = new Map<string, Concept[]>();
-  for (const c of CONCEPTS) for (const t of c.terms) owners.set(t.toLowerCase(), [...(owners.get(t.toLowerCase()) ?? []), c]);
+const TERMS_LONGEST_FIRST: [string, TermOwner[]][] = (() => {
+  const owners = new Map<string, TermOwner[]>();
+  const add = (t: string, owner: TermOwner) => owners.set(t.toLowerCase(), [...(owners.get(t.toLowerCase()) ?? []), owner]);
+  for (const concept of CONCEPTS) {
+    for (const t of concept.terms) add(t, { concept, occasion: false });
+    for (const t of concept.occasionTerms ?? []) add(t, { concept, occasion: true });
+  }
   return [...owners].sort(([a], [b]) => b.length - a.length);
 })();
 
@@ -122,16 +134,18 @@ const TERMS_LONGEST_FIRST: [string, Concept[]][] = (() => {
  * 描述裡提到了哪些概念。
  * 長的說法先比對，比對到的字就不再算給短的說法：「污水費」是污水不是自來水的「水費」，
  * 「wastewater」不是廢棄物的「waste」，「桶裝瓦斯」是液化石油氣而不是天然氣的「瓦斯」。
+ * 只靠 occasionTerms 符合的概念，在描述裡另有品項時拿掉。
  */
 export function conceptsIn(description: string): Concept[] {
   let text = description.toLowerCase();
-  const found = new Set<Concept>();
+  const named = new Set<Concept>();
+  const occasion = new Set<Concept>();
   for (const [term, owners] of TERMS_LONGEST_FIRST) {
     if (!text.includes(term)) continue;
-    for (const c of owners) found.add(c);
+    for (const o of owners) (o.occasion ? occasion : named).add(o.concept);
     text = text.replaceAll(term, "\u0000");
   }
-  return CONCEPTS.filter((c) => found.has(c));
+  return CONCEPTS.filter((c) => named.has(c) || (named.size === 0 && occasion.has(c)));
 }
 
 /**

@@ -183,11 +183,28 @@ describe("business travel", () => {
 
 describe("accommodation, postage and wastewater", () => {
   it("maps a hotel stay to the accommodation factors, which are per room-night and cannot be calculated", async () => {
-    const m = await match("出差飯店住宿 3 晚");
-    const lodging = m.candidates.filter((c) => c.factor.name.startsWith("住宿服務"));
-    expect(lodging.map((c) => c.factor.name).sort()).toEqual(["住宿服務", "住宿服務(二人房)"]);
-    expect(lodging.every((c) => c.unit_fit === "lookup_only")).toBe(true);
+    const m = await match("飯店住宿 3 晚");
+    expect(names(m).sort()).toEqual(["住宿服務", "住宿服務(二人房)"]);
+    expect(m.candidates.every((c) => c.unit_fit === "lookup_only")).toBe(true);
     expect(m.requires_confirmation).toBe(true);
+  });
+
+  it("reads 出差 and 差旅 as the occasion, not as transport, when the description names lodging", async () => {
+    for (const d of ["出差住飯店 3 晚", "差旅住宿費"]) {
+      const m = await match(d, { unit: "晚" });
+      expect(m.matched_concepts, d).toEqual(["住宿"]);
+      expect(names(m).sort(), d).toEqual(["住宿服務", "住宿服務(二人房)"]);
+    }
+  });
+
+  it("still lists transport when the trip names a way of travelling as well as lodging", async () => {
+    const m = await match("出差搭高鐵住飯店");
+    expect(m.matched_concepts).toEqual(["差旅與通勤（旅客運輸）", "住宿"]);
+    expect(names(m).sort()).toEqual(["住宿服務", "住宿服務(二人房)", "高速鐵路運輸服務"]);
+  });
+
+  it("reads a business-trip fuel purchase as fuel only", () => {
+    expect(conceptsIn("出差加油").map((c) => c.id)).toEqual(["gasoline"]);
   });
 
   it("points literal search for 飯店 to the official word", async () => {
