@@ -47,6 +47,21 @@ const CFP_FIXTURE = [
   cfp("薄膜型太陽光電模組", "407", "片", "環境部", "2018"),
   cfp("太陽光電模組發電(10KW，2014)", "0.00998", "度(kwh)", "環境部", "2016"),
   cfp("焊帶(太陽光電模組材料)", "12", "公斤(kg)", "環境部", "2023"),
+  cfp("3.49噸低溫貨車服務(裝載率77％，包含營業據點排放)", "1.55", "延噸公里(tkm)", "交通部運輸研究所", "2017"),
+  cfp("國內海運貨物運輸服務(柴油動力)", "0.0334", "延噸公里(tkm)", "環境部", "2016"),
+  cfp("航空貨物運輸服務", "1.16", "延噸公里(tkm)", "環境部", "2017"),
+  cfp("柴油(於公路運輸移動源使用，2022)", "3.324", "公升(L)", "環境部氣候變遷署", "2025"),
+  cfp("以柴油動力垃圾車清除運輸一般廢棄物", "1.31", "延噸公里(tkm)", "環境部", "2018"),
+  cfp("鋼板", "2.415", "公斤(kg)", "中國鋼鐵股份有限公司", "2013"),
+  cfp("熱軋鋼捲", "2.38", "公斤(kg)", "中國鋼鐵股份有限公司", "2013"),
+  cfp("不銹鋼焊接管", "1.75", "公斤(kg)", "環境部", "2016"),
+  cfp("不鏽鋼冷軋鋼捲", "1.46", "公斤(kg)", "環境部", "2013"),
+  cfp("氫氧化鈉，32％", "0.667", "公斤(kg)", "環境部", "2022"),
+  cfp("次氯酸鈉(工業用)", "0.51", "公斤(kg)", "經濟部工業局", "2015"),
+  cfp("乙醇", "2.57", "公斤(kg)", "經濟部工業局", "2014"),
+  cfp("多元氯化鋁", "3.57", "公斤(kg)", "經濟部工業局", "2014"),
+  cfp("食用大豆油", "1.23", "公斤(kg)", "衛生福利部食品藥物管理署", "2014"),
+  cfp("大豆沙拉油（2L）", "3.4", "瓶", "環境部、台灣糖業股份有限公司小港廠", "2019"),
 ];
 
 let db: D1Database;
@@ -335,6 +350,54 @@ describe("tape, disposable tableware and solar panels", () => {
   it("still does not map green electricity purchases to solar generation", async () => {
     const r = await matchActivity(db, { description: "購買綠電" });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("freight", () => {
+  const FREIGHT = ["3.49噸低溫貨車服務(裝載率77％，包含營業據點排放)", "國內海運貨物運輸服務(柴油動力)", "營業大貨車(柴油)", "航空貨物運輸服務"];
+
+  it("lists only freight services for 運費, not passenger transport, transport fuel or refuse trucks", async () => {
+    expect(names(await match("10 月運費", { limit: 25 })).sort()).toEqual([...FREIGHT].sort());
+  });
+
+  it("narrows cold chain, sea and air freight to their own factors", async () => {
+    expect(names(await match("冷鏈物流費"))).toEqual(["3.49噸低溫貨車服務(裝載率77％，包含營業據點排放)"]);
+    expect(names(await match("海運費"))).toEqual(["國內海運貨物運輸服務(柴油動力)"]);
+    expect(names(await match("空運費"))).toEqual(["航空貨物運輸服務"]);
+    expect(names(await match("卡車運輸", { unit: "tkm" })).sort()).toEqual(["3.49噸低溫貨車服務(裝載率77％，包含營業據點排放)", "營業大貨車(柴油)"]);
+  });
+
+  it("reads fuel for the company truck as fuel, and frozen freight as freight", async () => {
+    expect(conceptsIn("公司貨車加油").map((c) => c.id)).toEqual(["gasoline"]);
+    expect(conceptsIn("冷凍貨運").map((c) => c.id)).toEqual(["freight"]);
+    expect(names(await match("冷凍貨運費"))).toEqual(["3.49噸低溫貨車服務(裝載率77％，包含營業據點排放)"]);
+    expect(names(await match("貨車", { unit: "tkm" })).sort()).toEqual(["3.49噸低溫貨車服務(裝載率77％，包含營業據點排放)", "營業大貨車(柴油)"]);
+  });
+});
+
+describe("steel, chemicals and edible oil", () => {
+  it("narrows steel plate, coil and pipe purchases", async () => {
+    expect(names(await match("鋼板採購"))).toEqual(["鋼板"]);
+    expect(names(await match("鋼捲採購")).sort()).toEqual(["不鏽鋼冷軋鋼捲", "熱軋鋼捲"]);
+    expect(names(await match("鋼管採購"))).toEqual(["不銹鋼焊接管"]);
+  });
+
+  it("finds stainless steel under both official spellings", async () => {
+    for (const d of ["不鏽鋼材料", "不銹鋼材料"]) expect(names(await match(d)).sort(), d).toEqual(["不銹鋼焊接管", "不鏽鋼冷軋鋼捲"]);
+  });
+
+  it("maps common chemical names to the official ones", async () => {
+    expect(names(await match("液鹼採購"))).toEqual(["氫氧化鈉，32％"]);
+    expect(names(await match("燒鹼"))).toEqual(["氫氧化鈉，32％"]);
+    expect(names(await match("漂白水"))).toEqual(["次氯酸鈉(工業用)"]);
+    expect(names(await match("消毒酒精"))).toEqual(["乙醇"]);
+    expect(names(await match("聚氯化鋁採購"))).toEqual(["多元氯化鋁"]);
+  });
+
+  it("maps salad and cooking oil to soybean oil", async () => {
+    const m = await match("沙拉油採購", { unit: "kg" });
+    expect(Object.fromEntries(m.candidates.map((c) => [c.factor.name, c.unit_fit]))).toEqual({ 食用大豆油: "compatible", "大豆沙拉油（2L）": "lookup_only" });
+    expect(conceptsIn("食用油").map((c) => c.id)).toEqual(["edible-oil"]);
   });
 });
 

@@ -78,14 +78,42 @@ export const CONCEPTS: Concept[] = [
     terms: ["塑膠原料", "塑膠粒", "塑膠", "塑料", "plastic"],
     selectors: [...footprint("聚丙烯", "聚乙烯", "聚氯乙烯", "聚苯乙烯", "聚對苯二甲酸", "聚碳酸酯", "PET", "ABS"), broad("塑膠")],
   },
-  { id: "steel", label: "鋼鐵", terms: ["鋼材", "鋼鐵", "鋼筋", "不鏽鋼", "steel"], selectors: [...footprint("鋼筋", "鋼胚", "不鏽鋼"), broad("鋼")] },
+  // 官方名稱「不鏽鋼」「不銹鋼」兩種寫法都有，說其中一個就兩個都列。沒有名稱含「鋼管」的係數，鋼管對到焊接管。
+  {
+    id: "steel", label: "鋼鐵",
+    terms: ["鋼材", "鋼鐵", "鋼筋", "不鏽鋼", "不銹鋼", "鋼板", "鋼捲", "鋼管", "steel"],
+    selectors: [
+      ...footprint("鋼筋", "鋼胚"),
+      named("不鏽鋼", "不銹鋼"),
+      named("不銹鋼", "不鏽鋼"),
+      named("鋼板"),
+      named("鋼捲"),
+      named("焊接管", "鋼管"),
+      broad("鋼"),
+    ],
+  },
   { id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "paper"], selectors: [...footprint("影印紙", "衛生紙"), broad("紙")] },
   { id: "packaging", label: "包裝材料", terms: ["包材", "包裝", "紙箱", "膠帶", "封箱膠帶", "packaging"], selectors: footprint("紙箱", "瓦楞", "膠帶", "鋁箔") },
   { id: "cement", label: "水泥與混凝土", terms: ["水泥", "混凝土", "瀝青", "cement", "concrete"], selectors: footprint("水泥", "混凝土", "瀝青") },
   { id: "aluminium", label: "鋁", terms: ["鋁材", "鋁", "aluminium", "aluminum"], selectors: footprint("鋁") },
   { id: "glass", label: "玻璃", terms: ["玻璃", "glass"], selectors: footprint("玻璃") },
   { id: "copper", label: "銅", terms: ["銅材", "銅", "copper"], selectors: footprint("銅") },
-  { id: "freight", label: "貨物運輸", terms: ["貨運", "運費", "物流", "運輸", "freight", "shipping"], selectors: [...footprint("貨車", "海運貨物", "鐵路"), broad("運輸")] },
+  // 只列貨運。官方沒有鐵路貨運的係數，名稱含「鐵路」「運輸」的是旅客運輸、運輸用柴油與垃圾車，不放進來。
+  // 「貨車」「卡車」只當場合：「公司貨車加油」是燃料，不是貨運服務。「冷凍貨運」要單獨列，否則會被當成冷媒的「冷凍」。
+  {
+    id: "freight", label: "貨物運輸",
+    occasionTerms: ["貨車", "卡車"],
+    terms: [
+      "貨運", "運費", "物流", "運輸", "陸運", "冷鏈", "低溫物流", "冷藏車", "冷凍貨運", "冷凍運輸", "海運", "空運", "航空貨運",
+      "freight", "shipping", "air freight", "sea freight",
+    ],
+    selectors: [
+      named("貨車", "卡車", "陸運"),
+      named("低溫貨車服務", "冷鏈", "低溫物流", "冷藏車", "冷凍貨運", "冷凍運輸"),
+      named("海運貨物", "海運", "sea freight"),
+      named("航空貨物", "空運", "航空貨運", "air freight"),
+    ],
+  },
   {
     id: "passenger-travel", label: "差旅與通勤（旅客運輸）",
     occasionTerms: ["差旅", "出差", "business travel"],
@@ -143,6 +171,15 @@ export const CONCEPTS: Concept[] = [
     terms: ["太陽能板", "太陽光電板", "太陽光電模組", "太陽能模組", "光電板", "solar panel", "pv module"],
     selectors: footprint("矽電池太陽光電模組", "BIPV鋼板太陽光電模組", "薄膜型太陽光電模組"),
   },
+  // 化學品的俗名 → 官方名稱。官方名稱本身（硫酸、鹽酸、氮氣）直接搜尋就找得到，不用列。
+  // 不收「PAC」：英文比對不分大小寫，會配到 package、space。
+  { id: "sodium-hydroxide", label: "氫氧化鈉", terms: ["液鹼", "燒鹼", "片鹼", "苛性鈉", "caustic soda"], selectors: footprint("氫氧化鈉") },
+  { id: "sodium-hypochlorite", label: "次氯酸鈉", terms: ["漂白水", "bleach"], selectors: footprint("次氯酸鈉") },
+  // 「乙醇」也會帶出乙醇胺，由使用者排除。
+  { id: "ethanol", label: "乙醇", terms: ["酒精"], selectors: footprint("乙醇") },
+  { id: "polyaluminium-chloride", label: "多元氯化鋁", terms: ["聚氯化鋁"], selectors: footprint("多元氯化鋁") },
+  // 大豆沙拉油以瓶、桶計，只能查；食用大豆油以公斤計，可算。
+  { id: "edible-oil", label: "食用油", terms: ["沙拉油", "食用油", "大豆油", "cooking oil", "soybean oil"], selectors: footprint("大豆沙拉油", "食用大豆油") },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   { id: "waste", label: "廢棄物處理", terms: ["廢棄物", "垃圾", "清運", "waste"], selectors: footprint("廢棄物", "焚化", "掩埋") },
 ];
