@@ -80,7 +80,7 @@ export const CONCEPTS: Concept[] = [
   },
   { id: "steel", label: "鋼鐵", terms: ["鋼材", "鋼鐵", "鋼筋", "不鏽鋼", "steel"], selectors: [...footprint("鋼筋", "鋼胚", "不鏽鋼"), broad("鋼")] },
   { id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "paper"], selectors: [...footprint("影印紙", "衛生紙"), broad("紙")] },
-  { id: "packaging", label: "包裝材料", terms: ["包材", "包裝", "紙箱", "packaging"], selectors: footprint("紙箱", "瓦楞", "膠帶", "鋁箔") },
+  { id: "packaging", label: "包裝材料", terms: ["包材", "包裝", "紙箱", "膠帶", "封箱膠帶", "packaging"], selectors: footprint("紙箱", "瓦楞", "膠帶", "鋁箔") },
   { id: "cement", label: "水泥與混凝土", terms: ["水泥", "混凝土", "瀝青", "cement", "concrete"], selectors: footprint("水泥", "混凝土", "瀝青") },
   { id: "aluminium", label: "鋁", terms: ["鋁材", "鋁", "aluminium", "aluminum"], selectors: footprint("鋁") },
   { id: "glass", label: "玻璃", terms: ["玻璃", "glass"], selectors: footprint("玻璃") },
@@ -130,6 +130,19 @@ export const CONCEPTS: Concept[] = [
   { id: "lubricant", label: "潤滑油", terms: ["潤滑油", "機油", "lubricant", "engine oil"], selectors: footprint("潤滑油") },
   // 官方只有一款 11.6 吋筆電與它的零件、包材，都以件數計。「電腦設備」不對到這裡：桌機、螢幕、伺服器都沒有係數，帶出筆電會誤導。
   { id: "laptop", label: "筆記型電腦", terms: ["筆電", "筆記型電腦", "laptop", "notebook computer"], selectors: footprint("筆記型電腦") },
+  // 官方只有紙碗、紙盤；塑膠餐具、免洗筷、紙杯都沒有係數。「paper plate」要單獨列，否則會被當成紙張的「paper」。
+  {
+    id: "disposable-tableware", label: "免洗餐具",
+    terms: ["免洗餐具", "紙餐具", "一次性餐具", "紙碗", "紙盤", "disposable tableware", "paper plate", "paper bowl"],
+    selectors: footprint("紙碗", "紙盤"),
+  },
+  // 只取模組本身。名稱含「太陽光電模組」的還有「太陽光電模組發電」（每度電）與焊帶等材料，
+  // 前者拿來算購買的綠電是方法學上的選擇，不由用詞對照替使用者決定。模組都以片計，只能查。
+  {
+    id: "solar-module", label: "太陽光電模組",
+    terms: ["太陽能板", "太陽光電板", "太陽光電模組", "太陽能模組", "光電板", "solar panel", "pv module"],
+    selectors: footprint("矽電池太陽光電模組", "BIPV鋼板太陽光電模組", "薄膜型太陽光電模組"),
+  },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   { id: "waste", label: "廢棄物處理", terms: ["廢棄物", "垃圾", "清運", "waste"], selectors: footprint("廢棄物", "焚化", "掩埋") },
 ];

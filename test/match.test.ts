@@ -39,6 +39,14 @@ const CFP_FIXTURE = [
   cfp("再生料-廢電子電器暨廢資訊物品-廢潤滑油", "0.1", "公斤(kg)", "環境部", "2015"),
   cfp("筆記型電腦(11.6吋)", "81", "台", "環境部、宏碁股份有限公司、廣達電腦股份有限公司", "2016"),
   cfp("筆記型電腦鍵盤", "0.89", "個", "環境部、宏碁股份有限公司", "2016"),
+  cfp("OPP膠帶", "0.385", "平方公尺(m2)", "環境部", "2016"),
+  cfp("OPP膠帶", "0.648", "卷", "環境部", "2016"),
+  cfp("紙碗", "1.91", "公斤(kg)", "環境部", "2019"),
+  cfp("紙盤", "1.89", "公斤(kg)", "環境部", "2019"),
+  cfp("單結晶矽電池太陽光電模組(60片6吋)", "418", "片", "環境部", "2019"),
+  cfp("薄膜型太陽光電模組", "407", "片", "環境部", "2018"),
+  cfp("太陽光電模組發電(10KW，2014)", "0.00998", "度(kwh)", "環境部", "2016"),
+  cfp("焊帶(太陽光電模組材料)", "12", "公斤(kg)", "環境部", "2023"),
 ];
 
 let db: D1Database;
@@ -301,6 +309,32 @@ describe("office consumables and equipment", () => {
       const r = await matchActivity(db, { description: d });
       expect(r.ok, d).toBe(false);
     }
+  });
+});
+
+describe("tape, disposable tableware and solar panels", () => {
+  it("maps packing tape to the tape factors only, area-based ones calculable", async () => {
+    const m = await match("封箱膠帶", { unit: "m2" });
+    expect(new Set(names(m))).toEqual(new Set(["OPP膠帶"]));
+    expect(m.candidates.map((c) => c.unit_fit).sort()).toEqual(["compatible", "lookup_only"]);
+  });
+
+  it("maps disposable tableware to paper bowls and plates", async () => {
+    const m = await match("免洗餐具", { unit: "kg" });
+    expect(names(m).sort()).toEqual(["紙盤", "紙碗"].sort());
+    expect(m.candidates.every((c) => c.unit_fit === "compatible")).toBe(true);
+    expect(conceptsIn("paper plate").map((c) => c.id)).toEqual(["disposable-tableware"]);
+  });
+
+  it("maps solar panels to the modules, not to solar generation or module materials", async () => {
+    const m = await match("屋頂太陽能板");
+    expect(names(m).sort()).toEqual(["單結晶矽電池太陽光電模組(60片6吋)", "薄膜型太陽光電模組"].sort());
+    expect(m.candidates.every((c) => c.unit_fit === "lookup_only")).toBe(true);
+  });
+
+  it("still does not map green electricity purchases to solar generation", async () => {
+    const r = await matchActivity(db, { description: "購買綠電" });
+    expect(r.ok).toBe(false);
   });
 });
 
