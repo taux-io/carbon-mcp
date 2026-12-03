@@ -78,6 +78,7 @@ const CFP_FIXTURE = [
   cfp("R45水泥混凝土", "1", "立方公尺(m3)"),
   cfp("密級配瀝青混凝土(混和料比例1.9％)", "1", "公斤(kg)"),
   cfp("冷軋塗漆鋼捲", "1", "公斤(kg)"),
+  cfp("PVC塑膠管、PVC板", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -472,6 +473,29 @@ describe("catering, boards and tiles, sludge and solvents", () => {
     const r = await search(db, { query: "鹽酸", limit: 10 });
     if (!("factors" in r)) throw new Error("expected a search result");
     expect(r.factors.map((f) => f.name)).toContain("鹽酸，32％（工業級，廢氣/廢液焚化回收法）");
+  });
+});
+
+describe("garbage bags and plastic pipes", () => {
+  it("treats garbage bags as plastic, not as refuse collection", async () => {
+    for (const description of ["垃圾袋", "垃圾袋採購"]) {
+      const r = await match(description, { limit: 25 });
+      expect(r.matched_concepts).toEqual(["塑膠原料"]);
+      expect(names(r)).toContain("聚丙烯(PP)");
+      expect(names(r)).not.toContain("廢棄物焚化處理服務(岡山垃圾焚化廠)");
+    }
+  });
+
+  it("still maps refuse collection to waste treatment", async () => {
+    expect((await match("垃圾清運")).matched_concepts).toEqual(["廢棄物處理"]);
+  });
+
+  it("maps water pipes and PVC pipes to the PVC pipe factor", async () => {
+    for (const description of ["水管", "PVC管", "pvc管材", "塑膠管採購"]) {
+      const r = await match(description);
+      expect(r.matched_concepts, description).toEqual(["塑膠管"]);
+      expect(names(r), description).toEqual(["PVC塑膠管、PVC板"]);
+    }
   });
 });
 

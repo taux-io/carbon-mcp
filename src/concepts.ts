@@ -83,9 +83,12 @@ export const CONCEPTS: Concept[] = [
   },
   {
     id: "plastic", label: "塑膠原料",
-    terms: ["塑膠原料", "塑膠粒", "塑膠", "塑料", "plastic"],
+    // 官方沒有塑膠袋與垃圾袋的係數，只能從原料找；「垃圾袋」列在這裡，才不會因為含「垃圾」被當成垃圾清運。
+    terms: ["塑膠原料", "塑膠粒", "塑膠", "塑料", "垃圾袋", "plastic"],
     selectors: [...footprint("聚丙烯", "聚乙烯", "聚氯乙烯", "聚苯乙烯", "聚對苯二甲酸", "聚碳酸酯", "PET", "ABS"), broad("塑膠")],
   },
+  // 官方只有 PVC 管。「水管」也可能是金屬管，由使用者確認。
+  { id: "plastic-pipe", label: "塑膠管", terms: ["水管", "PVC管", "塑膠管", "PVC pipe"], selectors: footprint("PVC塑膠管") },
   // 官方名稱「不鏽鋼」「不銹鋼」兩種寫法都有，說其中一個就兩個都列。沒有名稱含「鋼管」的係數，鋼管對到焊接管。
   {
     id: "steel", label: "鋼鐵",
