@@ -290,6 +290,8 @@ export async function searchFactors(db: D1Database, p: SearchParams): Promise<{ 
 export interface NameSelector {
   category: string;
   keyword?: string;
+  /** 名稱含這些字的不算。 */
+  excluding?: string[];
 }
 
 /**
@@ -303,8 +305,10 @@ export async function findByNames(db: D1Database, selectors: NameSelector[], yea
     .map((s) => {
       binds.push(s.category);
       if (!s.keyword) return "(category = ?)";
-      binds.push(`%${s.keyword.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`);
-      return "(category = ? AND lower(name) LIKE ? ESCAPE '\\')";
+      const like = (word: string) => `%${word.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
+      const excluding = s.excluding ?? [];
+      binds.push(like(s.keyword), ...excluding.map(like));
+      return `(category = ? AND lower(name) LIKE ? ESCAPE '\\'${excluding.map(() => " AND lower(name) NOT LIKE ? ESCAPE '\\'").join("")})`;
     })
     .join(" OR ");
   let yearClause = "";

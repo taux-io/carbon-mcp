@@ -20,6 +20,11 @@ export interface Selector {
   aliases?: string[];
   /** 只在描述點名這個品項時才列（「污泥」不屬於一般的「垃圾清運」）。 */
   specific?: boolean;
+  /**
+   * 名稱含 keyword、但其實是別的東西時要排除的字（「水泥」不列「水性水泥漆」）。
+   * 描述本身說了這個字就不排除。描述直接搜尋到的係數也照這條排除，見 match.ts。
+   */
+  excluding?: string[];
 }
 
 export interface Concept {
@@ -97,7 +102,13 @@ export const CONCEPTS: Concept[] = [
   },
   { id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "paper"], selectors: [...footprint("影印紙", "衛生紙"), broad("紙")] },
   { id: "packaging", label: "包裝材料", terms: ["包材", "包裝", "紙箱", "膠帶", "封箱膠帶", "packaging"], selectors: footprint("紙箱", "瓦楞", "膠帶", "鋁箔") },
-  { id: "cement", label: "水泥與混凝土", terms: ["水泥", "混凝土", "瀝青", "cement", "concrete"], selectors: footprint("水泥", "混凝土", "瀝青") },
+  // 水性水泥漆是油漆，名稱含「水泥」但不是水泥，列在「油漆與塗料」。
+  {
+    id: "cement", label: "水泥與混凝土", terms: ["水泥", "混凝土", "瀝青", "柏油", "cement", "concrete", "asphalt"],
+    selectors: [{ category: "product_footprint", keyword: "水泥", excluding: ["水泥漆"] }, ...footprint("混凝土"), named("瀝青", "柏油", "asphalt")],
+  },
+  // 官方只有水性水泥漆一種油漆。
+  { id: "paint", label: "油漆與塗料", terms: ["油漆", "塗料", "水泥漆", "乳膠漆", "噴漆", "paint", "coating"], selectors: footprint("水泥漆") },
   { id: "aluminium", label: "鋁", terms: ["鋁材", "鋁", "aluminium", "aluminum"], selectors: footprint("鋁") },
   { id: "glass", label: "玻璃", terms: ["玻璃", "glass"], selectors: footprint("玻璃") },
   { id: "copper", label: "銅", terms: ["銅材", "銅", "copper"], selectors: footprint("銅") },
@@ -258,7 +269,13 @@ export function selectorsFor(concept: Concept, description: string): Selector[] 
   const text = description.toLowerCase();
   const said = (word: string) => text.includes(word.toLowerCase());
   const picked = concept.selectors.filter((s) => s.keyword && !s.broad && (said(s.keyword) || (s.aliases ?? []).some(said)));
-  return picked.length ? picked : concept.selectors.filter((s) => !s.specific);
+  const chosen = picked.length ? picked : concept.selectors.filter((s) => !s.specific);
+  return chosen.map((s) => (s.excluding ? { ...s, excluding: s.excluding.filter((word) => !said(word)) } : s));
+}
+
+/** 描述裡認出的概念要排除的字（描述本身說了的不算）。直接搜尋到的係數名稱含這些字就不列。 */
+export function excludedWords(concepts: Concept[], description: string): string[] {
+  return concepts.flatMap((c) => selectorsFor(c, description).flatMap((s) => s.excluding ?? []));
 }
 
 /** 給字面搜尋用：這個查詢可以改查哪些官方名稱裡的字。 */

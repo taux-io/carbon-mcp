@@ -73,6 +73,11 @@ const CFP_FIXTURE = [
   cfp("氟化鈣污泥處理服務(物理處理)", "1", "公噸(mt)"),
   cfp("鹽酸，32％（工業級，廢氣/廢液焚化回收法）", "1", "公斤(kg)"),
   cfp("廢棄物焚化清理服務(南部科學工業園區-台南園區)", "1", "公噸(mt)"),
+  cfp("水性水泥漆", "1", "公斤(kg)"),
+  cfp("水泥(不分型號)", "1", "公斤(kg)"),
+  cfp("R45水泥混凝土", "1", "立方公尺(m3)"),
+  cfp("密級配瀝青混凝土(混和料比例1.9％)", "1", "公斤(kg)"),
+  cfp("冷軋塗漆鋼捲", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -389,7 +394,7 @@ describe("freight", () => {
 describe("steel, chemicals and edible oil", () => {
   it("narrows steel plate, coil and pipe purchases", async () => {
     expect(names(await match("鋼板採購"))).toEqual(["鋼板"]);
-    expect(names(await match("鋼捲採購")).sort()).toEqual(["不鏽鋼冷軋鋼捲", "熱軋鋼捲"]);
+    expect(names(await match("鋼捲採購")).sort()).toEqual(["不鏽鋼冷軋鋼捲", "冷軋塗漆鋼捲", "熱軋鋼捲"]);
     expect(names(await match("鋼管採購"))).toEqual(["不銹鋼焊接管"]);
   });
 
@@ -467,6 +472,44 @@ describe("catering, boards and tiles, sludge and solvents", () => {
     const r = await search(db, { query: "鹽酸", limit: 10 });
     if (!("factors" in r)) throw new Error("expected a search result");
     expect(r.factors.map((f) => f.name)).toContain("鹽酸，32％（工業級，廢氣/廢液焚化回收法）");
+  });
+});
+
+describe("paint, asphalt and the cement that is not paint", () => {
+  it("maps paint and coatings to the water-based cement paint", async () => {
+    for (const description of ["油漆費", "外牆塗料", "乳膠漆", "paint"]) {
+      const r = await match(description);
+      expect(r.matched_concepts).toEqual(["油漆與塗料"]);
+      expect(names(r)).toEqual(["水性水泥漆"]);
+    }
+  });
+
+  it("does not list the paint for cement, whether said alone or in a ledger line", async () => {
+    for (const description of ["水泥", "水泥採購"]) {
+      const n = names(await match(description, { limit: 25 }));
+      expect(n).toContain("水泥(不分型號)");
+      expect(n).not.toContain("水性水泥漆");
+    }
+  });
+
+  it("lists the paint when the description names cement paint", async () => {
+    expect(names(await match("水泥漆"))).toEqual(["水性水泥漆"]);
+  });
+
+  it("maps 柏油 to asphalt concrete only", async () => {
+    const r = await match("柏油路面");
+    expect(r.matched_concepts).toEqual(["水泥與混凝土"]);
+    expect(names(r)).toEqual(["密級配瀝青混凝土(混和料比例1.9％)"]);
+    // 說「瀝青」時，燃料「瀝青（固定燃燒）」是字面上符合的，照列；水泥與一般混凝土不列。
+    const n = names(await match("瀝青鋪設"));
+    expect(n).toContain("密級配瀝青混凝土(混和料比例1.9％)");
+    expect(n).not.toContain("R45水泥混凝土");
+  });
+
+  it("still finds the paint by literal search for 水泥", async () => {
+    const r = await search(db, { query: "水泥", limit: 20 });
+    if (!("factors" in r)) throw new Error("expected a search result");
+    expect(r.factors.map((f) => f.name)).toContain("水性水泥漆");
   });
 });
 

@@ -5,7 +5,7 @@
  * （不同年度、不同用途、盤查用與產品碳足跡），選哪一筆取決於只有使用者知道的事，
  * 所以回應一律帶 requires_confirmation 與待確認的問題。
  */
-import { conceptsIn, selectorsFor } from "./concepts";
+import { conceptsIn, excludedWords, selectorsFor } from "./concepts";
 import { DISCLAIMER } from "./engine";
 import { ATTRIBUTION, fail, NOT_FOUND_MESSAGE, notLoaded, summary } from "./service";
 import { findByNames, searchFactors } from "./store";
@@ -131,14 +131,22 @@ export async function matchActivity(db: D1Database, p: MatchParams) {
 
   // 先看描述本身是否直接就是官方名稱裡的字（「聚丙烯 250 公斤」）。
   const direct = await searchFactors(db, { query: p.description, year: p.year, limit: 50, offset: 0 });
-  for (const f of direct.items) found.set(f.id, { factor: f, order: -1, via: "名稱或別名直接符合" });
+  // 「水泥」直接搜尋得到「水性水泥漆」：字面上符合，但用詞對照已知它不是水泥。
+  const excluded = excludedWords(concepts, p.description).map((w) => w.toLowerCase());
+  for (const f of direct.items) {
+    if (excluded.some((w) => f.name.toLowerCase().includes(w))) continue;
+    found.set(f.id, { factor: f, order: -1, via: "名稱或別名直接符合" });
+  }
 
   for (const concept of concepts) {
     const selectors = selectorsFor(concept, p.description);
     const factors = await findByNames(db, selectors, p.year, FETCH_LIMIT);
     for (const f of factors) {
       if (found.has(f.id)) continue;
-      const order = selectors.findIndex((s) => s.category === f.category && (!s.keyword || f.name.toLowerCase().includes(s.keyword.toLowerCase())));
+      const name = f.name.toLowerCase();
+      const order = selectors.findIndex(
+        (s) => s.category === f.category && (!s.keyword || name.includes(s.keyword.toLowerCase())) && !(s.excluding ?? []).some((w) => name.includes(w.toLowerCase())),
+      );
       const keyword = selectors[order]?.keyword;
       found.set(f.id, {
         factor: f,
