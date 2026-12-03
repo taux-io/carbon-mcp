@@ -1,20 +1,20 @@
 # 交接紀錄
 
-寫於 2026-11-13，0.2.3 發布之後；狀態表已更新到 0.4.3 發布之後（2026-12-03）。這份文件記錄這一輪做了什麼、目前的狀態、以及接下來可以做的事。專案的規則與架構在 `CLAUDE.md`，部署與發版流程在 `docs/deployment.md`，這裡不重複。
+寫於 2026-11-13，0.2.3 發布之後；狀態表已更新到 0.4.4 發布之後（2026-12-03）。這份文件記錄這一輪做了什麼、目前的狀態、以及接下來可以做的事。專案的規則與架構在 `CLAUDE.md`，部署與發版流程在 `docs/deployment.md`，這裡不重複。
 
 ## 目前狀態
 
 | 項目 | 狀態 |
 |---|---|
-| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.4.3，資料庫正常 |
-| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `7c33f85`（0.4.3），之後的 commit 只改文件 |
-| Tag | `v0.4.3` 已推送（2026-12-03） |
-| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.4.3（2026-12-03T01:35Z 發布，`versions/latest` 直接查得 0.4.3、狀態 active）。0.3.2 與 0.3.3 在網頁上核准後都仍停在 waiting；0.3.3 改用 `gh api -X POST repos/taux-io/carbon-mcp/actions/runs/<run id>/pending_deployments -f state=approved …` 核准才生效，0.4.0 起每一版都一開始就用這個指令核准。`check-registry` 原本只比對名稱與連線位址，2026-12-02 起也比對版本 |
+| 正式環境 | `https://carbon.taux.io`，`/health` 回報 0.4.4，資料庫正常 |
+| 分支 | `main`，本機與 `origin/main` 相同。正式環境跑的是 `a21f123`（0.4.4），之後的 commit 只改文件 |
+| Tag | `v0.4.4` 已推送（2026-12-03） |
+| 官方 MCP Registry | `io.github.taux-io/carbon-mcp`：最新版本 0.4.4（2026-12-03T01:52Z 發布，`versions/latest` 直接查得 0.4.4、狀態 active）。0.3.2 與 0.3.3 在網頁上核准後都仍停在 waiting；0.3.3 改用 `gh api -X POST repos/taux-io/carbon-mcp/actions/runs/<run id>/pending_deployments -f state=approved …` 核准才生效，0.4.0 到 0.4.3 都一開始就用這個指令核准；0.4.4 在指令送出前已在別處核准（approvals 紀錄為 foxhsiao、無留言），指令回 422「No pending deployment requests」，不影響發布。`check-registry` 原本只比對名稱與連線位址，2026-12-02 起也比對版本 |
 | 服務條款 | `https://carbon.taux.io/terms` 已上線（2026-11-13），每一頁頁尾都有連結，sitemap 有收錄 |
 | 含氟氣體係數 | 46 筆都是版本 3（使用限制列出四個接受 `refrigerant_blend` 的工具）；版本 1、2 保留在 `factor_versions` |
 | 排程 | `30 19 * * *`（台灣時間 03:30），只有這一條 |
 | 測試 | 9 個檔案、323 項通過 |
-| 每日檢查 | smoke 27 項（含 `/terms`、碳費路由與減量額度扣除）。2026-12-03 部署 0.4.3 後手動觸發每日檢查（run `47012848770`），check-concepts（67 個 selector）、smoke、check-registry（含版本）全部通過；沒有未關閉的 `production-check` issue |
+| 每日檢查 | smoke 27 項（含 `/terms`、碳費路由與減量額度扣除）。2026-12-03 部署 0.4.4 後手動觸發每日檢查（run `47021161720`），check-concepts（67 個 selector）、smoke、check-registry（含版本）全部通過；沒有未關閉的 `production-check` issue |
 | 資料來源健康 | 6 個來源都是 `ok`（2026-12-02）。`moea-electricity` 的 CSV 交叉檢查仍回 HTTP 403，0.3.2 起列為 `warnings` 裡的 `cross_check_unavailable`，健康狀態維持 `ok`，原因見「接下來可以做的事」第 3 項。`moenv-cfp` 在 2026-11-30 台灣時間 03:30 那次之後的排程都同步失敗，原因是來源把數值欄位 `coe` 改名為 `coe_value`；0.3.1 修正。2026-12-02 用暫時的每分鐘排程觸發同步，1,188 筆成功，健康狀態回到 `ok`，之後已改回每日排程 |
 
 ## 這一輪做了什麼
@@ -65,7 +65,7 @@
 
 21. **0.4.3：瓶裝水、清潔用品、潤滑油、筆電的用詞對照**（`7c33f85`，tag `v0.4.3`，已發布到 Registry）。部署後正式環境問「辦公室飲用水」得 9 筆包裝飲用水與瓶裝水、「清潔用品」得 7 筆、「換機油」得 7 筆（潤滑油六個年度加一筆再生料），都沒有自來水。先下載正式環境 `CFP_P_02` 全部 1,188 筆比對名稱：文具、影印費、印刷費、桌機、螢幕、伺服器都查不到係數，沒有加。順帶修掉「飲用水」對到自來水：概念層靠「長的說法優先」，直接比對層由 `match.ts` 的 `viaOwnWord` 排除只出現在更長說法之內的別名。`search_emission_factors` 查「飲用水」仍會因自來水的別名「用水」回 27 筆自來水，這版沒有改（0.4.4 修正）。
 
-22. **0.4.4：搜尋的別名反向比對排除被更長說法包住的別名**（尚未部署）。條件寫在 `store.ts` 的 SQL 裡（`NOT EXISTS ... json_each(?)`，參數是 `claimedTerms(query)`），所以 `total` 與分頁不受影響；`match.ts` 的 `viaOwnWord` 移除。本機 D1（`npm run dev` + 排程匯入 1,188 筆）實測：「飲用水」4 筆、「辦公室用水」27 筆自來水、「辦公室一年的用電」23 筆電力，smoke 全過。已知限制：查詢同時有「飲用水」與單獨的「用水」時，自來水也不會出現。
+22. **0.4.4：搜尋的別名反向比對排除被更長說法包住的別名**（`a21f123`，tag `v0.4.4`，已發布到 Registry）。部署後正式環境查「飲用水」從 31 筆降為 4 筆，「辦公室用水」27 筆、「辦公室一年的用電」23 筆不變。條件寫在 `store.ts` 的 SQL 裡（`NOT EXISTS ... json_each(?)`，參數是 `claimedTerms(query)`），所以 `total` 與分頁不受影響；`match.ts` 的 `viaOwnWord` 移除。本機 D1（`npm run dev` + 排程匯入 1,188 筆）實測：「飲用水」4 筆、「辦公室用水」27 筆自來水、「辦公室一年的用電」23 筆電力，smoke 全過。已知限制：查詢同時有「飲用水」與單獨的「用水」時，自來水也不會出現。
 
 同一輪也動了姊妹專案 `../twse-mcp`：它的 sitemap 有同樣的問題，修正隨 PR #273 合併並已上線。那個 PR 的標題與說明只講健檢，sitemap 的說明補在留言裡：<https://github.com/taux-io/twse-mcp/pull/273#issuecomment-6852653761>。
 
