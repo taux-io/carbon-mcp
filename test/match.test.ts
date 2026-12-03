@@ -90,6 +90,13 @@ const CFP_FIXTURE = [
   cfp("馬口鐵（鍍錫鋼板）", "1", "公斤(kg)"),
   cfp("寶特瓶瓶身", "1", "公斤(kg)"),
   cfp("純銅線", "1", "公斤(kg)"),
+  cfp("不鏽鋼衛生紙架(9307S，抽取式)", "1", "公斤(kg)"),
+  cfp("不鏽鋼雙層牆角架(5326S)", "1", "公斤(kg)"),
+  cfp("反應性黑色紡織染料(適用於印花染色，紙箱包裝)", "1", "公斤(kg)"),
+  cfp("鋁質水泥", "1", "公斤(kg)"),
+  cfp("鋁錠", "1", "公斤(kg)"),
+  cfp("經典台灣啤酒(600 ml，玻璃瓶裝)", "1", "瓶"),
+  cfp("平板玻璃", "1", "公斤(kg)"),
   cfp("再生料-廢冰箱-廢R12冷媒", "1", "公斤(kg)"),
   cfp("再生料-廢電視機暨廢顯示器-錐管玻璃", "1", "公斤(kg)"),
   cfp("再生料-廢電子電器暨廢資訊物品-廢鋁", "1", "公斤(kg)"),
@@ -582,6 +589,58 @@ describe("packaging materials and coated paper", () => {
     expect(r.matched_concepts).toEqual(["鋼鐵"]);
     expect(names(r).sort()).toEqual(["馬口鐵", "馬口鐵（鍍錫鋼板）"]);
     expect(names(await match("鍍錫鋼板"))).toEqual(expect.arrayContaining(["馬口鐵", "馬口鐵（鍍錫鋼板）"]));
+  });
+});
+
+describe("names that contain the word but are something else", () => {
+  it("does not list a toilet paper holder as paper", async () => {
+    for (const description of ["紙張", "衛生紙"]) {
+      const n = names(await match(description, { limit: 25 }));
+      expect(n, description).toContain("抽取式衛生紙");
+      expect(n, description).not.toContain("不鏽鋼衛生紙架(9307S，抽取式)");
+    }
+  });
+
+  it("does not list goods shipped in cartons as packaging or paper", async () => {
+    for (const description of ["包材", "紙箱", "紙張"]) {
+      const n = names(await match(description, { limit: 25 }));
+      expect(n, description).not.toContain("反應性黑色紡織染料(適用於印花染色，紙箱包裝)");
+    }
+    expect(names(await match("紙箱"))).toContain("單層瓦楞紙箱(加權平均)");
+  });
+
+  it("does not list aluminous cement, aluminium chemicals or foil-pack drinks as aluminium", async () => {
+    const n = names(await match("鋁材", { limit: 25 }));
+    expect(n).toContain("鋁錠");
+    expect(n).not.toContain("鋁質水泥");
+    expect(n).not.toContain("多元氯化鋁");
+    expect(n).not.toContain("奶茶(250ml，鋁箔包裝)");
+  });
+
+  it("does not list bottled beer as glass or bottled water as PET", async () => {
+    const glass = names(await match("玻璃", { limit: 25 }));
+    expect(glass).toContain("平板玻璃");
+    expect(glass).not.toContain("經典台灣啤酒(600 ml，玻璃瓶裝)");
+    expect(names(await match("塑膠原料", { limit: 25 }))).not.toContain("瓶裝水（600ml，PET包裝）");
+  });
+
+  it("does not list trucks and ships as diesel", async () => {
+    const n = names(await match("柴油", { limit: 25 }));
+    expect(n).toContain("柴油(於公路運輸移動源使用，2022)");
+    for (const vehicle of ["營業大貨車(柴油)", "營業大客車(市區公車及公路客運-柴油)", "國內海運貨物運輸服務(柴油動力)", "以柴油動力垃圾車清除運輸一般廢棄物"]) {
+      expect(n).not.toContain(vehicle);
+    }
+    // 「公務車」不含排除的車種，排除照樣有效。
+    expect(names(await match("公務車柴油", { limit: 25 }))).not.toContain("營業大貨車(柴油)");
+  });
+
+  it("does not list stainless steel racks unless the description names a rack", async () => {
+    for (const description of ["不鏽鋼", "鋼材"]) {
+      const n = names(await match(description, { limit: 25 }));
+      expect(n, description).not.toContain("不鏽鋼雙層牆角架(5326S)");
+      expect(n, description).not.toContain("不鏽鋼衛生紙架(9307S，抽取式)");
+    }
+    expect(names(await match("不鏽鋼置物架", { limit: 25 }))).toContain("不鏽鋼雙層牆角架(5326S)");
   });
 });
 

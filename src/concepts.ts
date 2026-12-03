@@ -44,6 +44,15 @@ const footprint = (...keywords: string[]): Selector[] => keywords.map((keyword) 
 const named = (keyword: string, ...aliases: string[]): Selector => ({ category: "product_footprint", keyword, aliases });
 const broad = (keyword: string): Selector => ({ category: "product_footprint", keyword, broad: true });
 const specific = (keyword: string, ...aliases: string[]): Selector => ({ ...named(keyword, ...aliases), specific: true });
+const excluding = (selector: Selector, ...words: string[]): Selector => ({ ...selector, excluding: words });
+const fp = (keyword: string): Selector => ({ category: "product_footprint", keyword });
+
+// 名稱含這個字、但東西不是它的：字只出現在包裝說明裡（「紙箱包裝」「PET包裝」「玻璃瓶裝」），
+// 或是另一個東西的名稱（「衛生紙架」「鋁質水泥」「多元氯化鋁」「貨車(柴油)」）。不用「包裝」當排除字：
+// 「食品包裝紙容器」「筆記型電腦包裝紙箱」是真的包材。
+const NOT_PAPER = ["紙架", "紙箱包裝", "紙袋裝", "罐裝", "瓶裝"];
+// 柴油不排除「車」：「公務車柴油」的描述含「車」，排除就會失效。
+const NOT_FUEL = ["貨車", "客車", "遊覽車", "垃圾車", "運輸服務"];
 
 export const CONCEPTS: Concept[] = [
   {
@@ -64,7 +73,7 @@ export const CONCEPTS: Concept[] = [
   {
     id: "diesel", label: "柴油",
     terms: ["柴油", "油料費", "油資", "diesel"],
-    selectors: [{ category: "fuel_combustion", keyword: "柴油" }, ...footprint("柴油")],
+    selectors: [{ category: "fuel_combustion", keyword: "柴油" }, excluding(fp("柴油"), ...NOT_FUEL)],
   },
   {
     id: "natural-gas", label: "天然氣",
@@ -79,13 +88,18 @@ export const CONCEPTS: Concept[] = [
   {
     id: "fuel-oil", label: "燃料油",
     terms: ["燃料油", "重油", "fuel oil"],
-    selectors: [{ category: "fuel_combustion", keyword: "燃料油" }, ...footprint("燃料油")],
+    selectors: [{ category: "fuel_combustion", keyword: "燃料油" }, excluding(fp("燃料油"), "運輸服務")],
   },
   {
     id: "plastic", label: "塑膠原料",
     // 官方沒有塑膠袋與垃圾袋的係數，只能從原料找；「垃圾袋」列在這裡，才不會因為含「垃圾」被當成垃圾清運。
     terms: ["塑膠原料", "塑膠粒", "塑膠", "塑料", "垃圾袋", "plastic"],
-    selectors: [...footprint("聚丙烯", "聚乙烯", "聚氯乙烯", "聚苯乙烯", "聚對苯二甲酸", "聚碳酸酯", "PET", "ABS"), broad("塑膠")],
+    selectors: [
+      ...footprint("聚丙烯", "聚乙烯", "聚氯乙烯", "聚苯乙烯", "聚對苯二甲酸", "聚碳酸酯"),
+      excluding(fp("PET"), "PET包裝"),
+      fp("ABS"),
+      excluding(broad("塑膠"), "桶包裝"),
+    ],
   },
   // 官方只有人身保險服務（以件計，只能查）。「保險費」不列：常是產險（火險、車險），官方沒有產險係數；勞健保是社會保險。
   { id: "life-insurance", label: "人身保險", terms: ["人身保險", "壽險", "團體保險", "團保", "員工保險", "life insurance"], selectors: footprint("人身保險") },
@@ -97,17 +111,18 @@ export const CONCEPTS: Concept[] = [
     terms: ["鋼材", "鋼鐵", "鋼筋", "不鏽鋼", "不銹鋼", "鋼板", "鋼捲", "鋼管", "馬口鐵", "鍍錫鋼板", "tinplate", "steel"],
     selectors: [
       ...footprint("鋼筋", "鋼胚"),
-      named("不鏽鋼", "不銹鋼"),
-      named("不銹鋼", "不鏽鋼"),
+      // 不鏽鋼牆角架、置物架、衛生紙架是家用品；描述說了「架」才列。
+      excluding(named("不鏽鋼", "不銹鋼"), "架"),
+      excluding(named("不銹鋼", "不鏽鋼"), "架"),
       named("鋼板"),
       named("鋼捲"),
       named("焊接管", "鋼管"),
       named("馬口鐵", "鍍錫鋼板", "tinplate"),
-      broad("鋼"),
+      excluding(broad("鋼"), "架"),
     ],
   },
   // 「銅版紙」是塗布紙，官方沒有它的係數；列在這裡，才不會因為含「銅」被當成銅材。
-  { id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "銅版紙", "paper"], selectors: [...footprint("影印紙", "衛生紙"), broad("紙")] },
+  { id: "paper", label: "紙", terms: ["紙張", "用紙", "影印紙", "衛生紙", "銅版紙", "paper"], selectors: [fp("影印紙"), excluding(fp("衛生紙"), ...NOT_PAPER), excluding(broad("紙"), ...NOT_PAPER)] },
   // 不用「鋁箔」：官方名稱含「鋁箔」的全是鋁箔包飲料與沐浴乳（以包計），沒有鋁箔材料本身。
   {
     id: "packaging", label: "包裝材料",
@@ -116,7 +131,8 @@ export const CONCEPTS: Concept[] = [
       "保麗龍", "發泡塑膠", "EPS", "PET瓶", "packaging", "stretch film",
     ],
     selectors: [
-      ...footprint("紙箱", "瓦楞", "膠帶"),
+      excluding(fp("紙箱"), "紙箱包裝", "罐裝", "瓶裝"),
+      ...footprint("瓦楞", "膠帶"),
       named("食品包裝紙容器", "紙盒", "紙餐盒", "紙容器"),
       named("伸縮膜", "拉伸膜", "棧板膜", "stretch film"),
       named("發泡聚苯乙烯", "保麗龍", "發泡塑膠", "EPS"),
@@ -126,12 +142,12 @@ export const CONCEPTS: Concept[] = [
   // 水性水泥漆是油漆，名稱含「水泥」但不是水泥，列在「油漆與塗料」。
   {
     id: "cement", label: "水泥與混凝土", terms: ["水泥", "混凝土", "瀝青", "柏油", "cement", "concrete", "asphalt"],
-    selectors: [{ category: "product_footprint", keyword: "水泥", excluding: ["水泥漆"] }, ...footprint("混凝土"), named("瀝青", "柏油", "asphalt")],
+    selectors: [excluding(fp("水泥"), "水泥漆"), ...footprint("混凝土"), named("瀝青", "柏油", "asphalt")],
   },
   // 官方只有水性水泥漆一種油漆。
   { id: "paint", label: "油漆與塗料", terms: ["油漆", "塗料", "水泥漆", "乳膠漆", "噴漆", "paint", "coating"], selectors: footprint("水泥漆") },
-  { id: "aluminium", label: "鋁", terms: ["鋁材", "鋁", "aluminium", "aluminum"], selectors: footprint("鋁") },
-  { id: "glass", label: "玻璃", terms: ["玻璃", "glass"], selectors: footprint("玻璃") },
+  { id: "aluminium", label: "鋁", terms: ["鋁材", "鋁", "aluminium", "aluminum"], selectors: [excluding(fp("鋁"), "鋁箔包裝", "鋁質", "氯化鋁", "氫氧化鋁")] },
+  { id: "glass", label: "玻璃", terms: ["玻璃", "glass"], selectors: [excluding(fp("玻璃"), "玻璃瓶裝")] },
   { id: "copper", label: "銅", terms: ["銅材", "銅", "copper"], selectors: footprint("銅") },
   // 只列貨運。官方沒有鐵路貨運的係數，名稱含「鐵路」「運輸」的是旅客運輸、運輸用柴油與垃圾車，不放進來。
   // 「貨車」「卡車」只當場合：「公司貨車加油」是燃料，不是貨運服務。「冷凍貨運」要單獨列，否則會被當成冷媒的「冷凍」。
