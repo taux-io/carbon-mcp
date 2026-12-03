@@ -147,6 +147,17 @@ const CFP_FIXTURE = [
   cfp("乙醇胺", "1", "公斤(kg)"),
   cfp("鹽酸，37％", "1", "公斤(kg)"),
   cfp("多元氯化鋁(鋁灰鹽酸法)", "1", "公斤(kg)"),
+  cfp("尿素", "1", "公斤(kg)"),
+  cfp("尿素甲醛樹脂(65％固形物)", "1", "公斤(kg)"),
+  cfp("硝酸銨鈣(肥料用)", "1", "公斤(kg)"),
+  cfp("過磷酸鈣", "1", "公斤(kg)"),
+  cfp("過硫酸銨", "1", "公斤(kg)"),
+  cfp("氯化鉀(肥料用)", "1", "公斤(kg)"),
+  cfp("氯化鉀(非肥料用)", "1", "公斤(kg)"),
+  cfp("有機廢棄物免發酵轉化肥料處理服務", "1", "公噸(mt)"),
+  cfp("丁腈橡膠手套", "1", "雙"),
+  cfp("香皂（200公克）", "1", "顆"),
+  cfp("不鏽鋼置物毛巾架(9322S，雙管)", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -730,6 +741,46 @@ describe("food, chemical nicknames and chemicals named inside other chemicals", 
     expect(await sorted("乙醇胺")).toEqual(["乙醇胺"]);
     expect(await sorted("甲醇")).toEqual(["甲醇"]);
     expect(await sorted("鹽酸")).toEqual(["鹽酸，32％（工業級，廢氣/廢液焚化回收法）", "鹽酸，37％"].sort());
+  });
+});
+
+describe("fertilizer, gloves, soap and the towel rack that is not a towel", () => {
+  const sorted = async (description: string) => names(await match(description, { limit: 25 })).sort();
+  const noCandidates = async (description: string) => {
+    const r = await matchActivity(db, { description });
+    expect(r.ok, description).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("no_candidates");
+  };
+  const FERTILIZERS = ["尿素", "硫酸銨", "硝酸銨鈣(肥料用)", "過磷酸鈣", "氯化鉀(肥料用)"].sort();
+
+  it("maps fertilizer to the fertilizer chemicals, not to non-fertilizer grades, resin or a treatment service", async () => {
+    for (const d of ["肥料", "化肥", "化學肥料"]) expect(await sorted(d), d).toEqual(FERTILIZERS);
+  });
+
+  it("narrows to nitrogen, phosphate or potash fertilizer", async () => {
+    expect(await sorted("氮肥")).toEqual(["尿素", "硫酸銨", "硝酸銨鈣(肥料用)"].sort());
+    expect(await sorted("磷肥")).toEqual(["過磷酸鈣"]);
+    expect(await sorted("鉀肥")).toEqual(["氯化鉀(肥料用)"]);
+  });
+
+  it("does not offer chemical fertilizer for organic fertilizer", async () => {
+    await noCandidates("有機肥料");
+  });
+
+  it("maps medical and disposable gloves to nitrile gloves but not latex gloves", async () => {
+    for (const d of ["醫療手套", "檢驗手套", "拋棄式手套", "丁腈手套"]) expect(await sorted(d), d).toEqual(["丁腈橡膠手套"]);
+    await noCandidates("乳膠手套");
+  });
+
+  it("maps soap to the bar soap", async () => {
+    expect(await sorted("肥皂")).toEqual(["香皂（200公克）"]);
+  });
+
+  it("finds no towel instead of a towel rack, and no ethanol for alcohol swabs", async () => {
+    await noCandidates("毛巾");
+    expect(await sorted("毛巾架")).toContain("不鏽鋼置物毛巾架(9322S，雙管)");
+    await noCandidates("酒精棉片");
+    expect(await sorted("消毒酒精")).toEqual(["乙醇"]);
   });
 });
 

@@ -55,6 +55,9 @@ const NOT_PAPER = ["紙架", "紙箱包裝", "紙袋裝", "罐裝", "瓶裝"];
 const NOT_FUEL = ["貨車", "客車", "遊覽車", "垃圾車", "運輸服務"];
 // 「茶葉」不是茶葉蛋，也不是鋁箔包裝的茶飲料、擂茶與綠茶洗髮精。
 const NOT_TEA = ["茶葉蛋", "鋁箔包裝", "擂茶", "洗髮精"];
+// 「氯化鉀(非肥料用)」「硝酸鈉 (非肥料用)」不是肥料；「轉化肥料處理服務」是廢棄物處理；尿素甲醛樹脂是樹脂；
+// 過硫酸銨是氧化劑，名稱含「硫酸銨」但不是肥料。
+const NOT_FERTILIZER = ["非肥料用", "處理服務", "甲醛", "過硫酸"];
 
 /**
  * 化學品的官方名稱直接搜尋就找得到，但它也是別的化學品名稱的一部分：「硫酸」之於「硫酸鈉」「亞硫酸鈉」，
@@ -273,6 +276,22 @@ export const CONCEPTS: Concept[] = [
     id: "tea", label: "茶葉", terms: ["茶葉", "tea leaves"],
     selectors: [excluding(fp("紅茶"), ...NOT_TEA), excluding(fp("烏龍茶"), ...NOT_TEA), excluding(fp("綠茶"), ...NOT_TEA)],
   },
+  // 官方只有化學肥料。有機肥、堆肥沒有係數，「有機肥」放在 NOT_TERMS，不拿化學肥料代替。
+  {
+    id: "fertilizer", label: "肥料", terms: ["肥料", "化肥", "化學肥料", "氮肥", "磷肥", "鉀肥", "fertilizer"],
+    selectors: [
+      excluding(named("尿素", "氮肥"), ...NOT_FERTILIZER),
+      excluding(named("硫酸銨", "氮肥"), ...NOT_FERTILIZER),
+      excluding(named("硝酸銨鈣", "氮肥"), ...NOT_FERTILIZER),
+      excluding(named("過磷酸鈣", "磷肥"), ...NOT_FERTILIZER),
+      excluding(named("氯化鉀(肥料用)", "鉀肥"), ...NOT_FERTILIZER),
+    ],
+  },
+  // 官方只有丁腈橡膠手套（以雙計，只能查）。醫療手套也可能是乳膠或 PVC，由使用者確認；「乳膠手套」不對到這裡。
+  { id: "nitrile-gloves", label: "丁腈橡膠手套", terms: ["醫療手套", "檢驗手套", "拋棄式手套", "丁腈手套", "NBR手套", "nitrile gloves"], selectors: footprint("丁腈橡膠手套") },
+  { id: "soap", label: "香皂", terms: ["肥皂", "soap"], selectors: footprint("香皂") },
+  // 官方沒有毛巾的係數，名稱含「毛巾」的都是毛巾架；說「毛巾」查不到，不列毛巾架。
+  { id: "towel", label: "毛巾", terms: ["毛巾", "towel"], selectors: [excluding(fp("毛巾"), "毛巾架")] },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   // 不用「焚化」當 selector：官方的焚化處理服務名稱都含「廢棄物」，而含「焚化」的另一筆是鹽酸（廢液焚化回收法），是化學品。
   {
@@ -300,6 +319,8 @@ const NOT_TERMS = [
   "發電機",
   "冷凍食品", "冷凍食材", "冷凍蔬菜", "冷凍蝦", "冷凍白蝦", "冷凍毛豆", "冷凍魚", "冷凍肉", "冷凍水餃",
   "茶葉蛋",
+  // 酒精棉片是產品，不是以公斤計的乙醇；有機肥不是化學肥料。
+  "酒精棉", "有機肥",
   ...Object.values(LOOKALIKES).flat(),
 ];
 
