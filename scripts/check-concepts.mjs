@@ -9,15 +9,29 @@ import { CONCEPTS } from "../src/concepts.ts";
 const base = (process.argv[2] ?? "http://127.0.0.1:8787").replace(/\/$/, "");
 let failed = 0;
 
+// selector 超過 120 個後會碰到 Worker 的限流（同一 IP 每 60 秒 120 次）。429 不是「找不到係數」：
+// 照 Retry-After 等完再問；其他錯誤狀態照實報出來，不當成 0 筆。
+async function total(url) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url);
+    if (res.status === 429 && attempt < 3) {
+      const wait = Number(res.headers.get("retry-after")) || 60;
+      console.log(`rate limited, waiting ${wait}s`);
+      await new Promise((r) => setTimeout(r, wait * 1000));
+      continue;
+    }
+    if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+    return (await res.json()).total ?? 0;
+  }
+}
+
 for (const concept of CONCEPTS) {
   for (const s of concept.selectors) {
     const url = new URL(`${base}/api/v1/factors`);
     url.searchParams.set("category", s.category);
     url.searchParams.set("limit", "1");
     if (s.keyword) url.searchParams.set("query", s.keyword);
-    const body = await (await fetch(url)).json();
-    const total = body.total ?? 0;
-    if (total === 0) {
+    if ((await total(url)) === 0) {
       failed++;
       console.log(`FAIL  ${concept.id}: ${s.category} ${s.keyword ?? "(all)"} matches no factor`);
     }

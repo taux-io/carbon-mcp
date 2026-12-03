@@ -158,6 +158,20 @@ const CFP_FIXTURE = [
   cfp("丁腈橡膠手套", "1", "雙"),
   cfp("香皂（200公克）", "1", "顆"),
   cfp("不鏽鋼置物毛巾架(9322S，雙管)", "1", "公斤(kg)"),
+  cfp("磷酸，85％", "1", "公斤(kg)"),
+  cfp("矽酸鈉", "1", "公斤(kg)"),
+  cfp("偏矽酸鈉", "1", "公斤(kg)"),
+  cfp("丁酮", "1", "公斤(kg)"),
+  cfp("甲基異丁酮", "1", "公斤(kg)"),
+  cfp("甲醛，37％", "1", "公斤(kg)"),
+  cfp("聚甲醛", "1", "公斤(kg)"),
+  cfp("乙二醇", "1", "公斤(kg)"),
+  cfp("乙二醇丁醚", "1", "公斤(kg)"),
+  cfp("聚乙二醇(PEG)", "1", "公斤(kg)"),
+  cfp("聚丙烯腈棉", "1", "公斤(kg)"),
+  cfp("低密度聚乙烯(LDPE)", "1", "公斤(kg)"),
+  cfp("聚醯胺6", "1", "公斤(kg)"),
+  cfp("聚醯胺66(尼龍66)", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -781,6 +795,43 @@ describe("fertilizer, gloves, soap and the towel rack that is not a towel", () =
     expect(await sorted("毛巾架")).toContain("不鏽鋼置物毛巾架(9322S，雙管)");
     await noCandidates("酒精棉片");
     expect(await sorted("消毒酒精")).toEqual(["乙醇"]);
+  });
+});
+
+describe("chemicals whose official name is part of another chemical's name", () => {
+  const sorted = async (description: string) => names(await match(description, { limit: 25 })).sort();
+
+  it("lists only the named chemical, not the longer names that contain it", async () => {
+    const cases: [string, string[]][] = [
+      ["硫酸鈉", ["硫酸鈉"]],
+      ["硫酸銨", ["硫酸銨"]],
+      ["硝酸銨", ["硝酸銨"]],
+      ["磷酸", ["磷酸，85％"]],
+      ["矽酸鈉", ["矽酸鈉"]],
+      ["丁酮", ["丁酮"]],
+      ["甲醛", ["甲醛，37％"]],
+      ["尿素", ["尿素"]],
+      ["乙二醇", ["乙二醇"]],
+      ["聚丙烯", ["聚丙烯(PP)", "聚丙烯(PP)"]],
+      ["低密度聚乙烯", ["低密度聚乙烯(LDPE)"]],
+      ["聚醯胺6", ["聚醯胺6"]],
+    ];
+    for (const [d, expected] of cases) expect(await sorted(d), d).toEqual(expected);
+  });
+
+  it("still lists the longer chemical when the description names it", async () => {
+    expect(await sorted("亞硫酸鈉")).toEqual(["亞硫酸鈉"]);
+    expect(await sorted("過硫酸銨")).toEqual(["過硫酸銨"]);
+    expect(await sorted("線性低密度聚乙烯")).toEqual(["線性低密度聚乙烯(LLDPE)"]);
+    expect(await sorted("聚醯胺66")).toEqual(["聚醯胺66(尼龍66)"]);
+    expect(await sorted("聚丙烯腈棉")).toEqual(["聚丙烯腈棉"]);
+    expect(await sorted("尿素甲醛樹脂")).toEqual(["尿素甲醛樹脂(65％固形物)"]);
+  });
+
+  it("does not list acrylic fibre as plastic resin", async () => {
+    const n = names(await match("塑膠原料", { limit: 25 }));
+    expect(n).toContain("聚丙烯(PP)");
+    expect(n).not.toContain("聚丙烯腈棉");
   });
 });
 

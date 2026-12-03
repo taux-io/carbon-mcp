@@ -76,6 +76,21 @@ const LOOKALIKES = {
   甲醇: ["冰醋酸"],
   // 「多元氯化鋁(鋁灰鹽酸法)」是用鹽酸做的多元氯化鋁。單說「鹽」不處理：只有一個字，會吃掉「鹽酸」這類說法。
   鹽酸: ["鹽酸法"],
+  硫酸鈉: ["亞硫酸鈉", "過硫酸鈉", "硫代硫酸鈉"],
+  硫酸銨: ["過硫酸銨"],
+  硝酸銨: ["硝酸銨鈣"],
+  磷酸: ["過磷酸"],
+  矽酸鈉: ["偏矽酸鈉"],
+  // 丁酮是甲基乙基酮（MEK），甲基異丁酮（MIBK）是另一種溶劑。
+  丁酮: ["甲基異丁酮"],
+  甲醛: ["尿素甲醛", "聚甲醛"],
+  尿素: ["尿素甲醛"],
+  乙二醇: ["乙二醇丁醚", "聚乙二醇"],
+  // 聚丙烯腈棉是壓克力纖維，不是聚丙烯。
+  聚丙烯: ["聚丙烯腈"],
+  低密度聚乙烯: ["線性低密度聚乙烯"],
+  聚醯胺6: ["聚醯胺66"],
+  // 單體（乙烯、丙烯、丁二烯）不收：名稱含它們的是一長串聚合物，排除了「聚乙烯」又會字面帶出聚乙烯醇，沒完沒了。
 };
 const chemical = (id: string, keyword: keyof typeof LOOKALIKES, ...terms: string[]): Concept => ({
   id, label: keyword, terms: [keyword, ...terms], selectors: [excluding(fp(keyword), ...LOOKALIKES[keyword])],
@@ -122,7 +137,8 @@ export const CONCEPTS: Concept[] = [
     // 官方沒有塑膠袋與垃圾袋的係數，只能從原料找；「垃圾袋」列在這裡，才不會因為含「垃圾」被當成垃圾清運。
     terms: ["塑膠原料", "塑膠粒", "塑膠", "塑料", "垃圾袋", "plastic"],
     selectors: [
-      ...footprint("聚丙烯", "聚乙烯", "聚氯乙烯", "聚苯乙烯", "聚對苯二甲酸", "聚碳酸酯"),
+      excluding(fp("聚丙烯"), ...LOOKALIKES.聚丙烯),
+      ...footprint("聚乙烯", "聚氯乙烯", "聚苯乙烯", "聚對苯二甲酸", "聚碳酸酯"),
       excluding(fp("PET"), "PET包裝"),
       fp("ABS"),
       excluding(broad("塑膠"), "桶包裝"),
@@ -264,6 +280,18 @@ export const CONCEPTS: Concept[] = [
   chemical("ethanol", "乙醇", "酒精"),
   chemical("methanol", "甲醇"),
   chemical("hydrochloric-acid", "鹽酸"),
+  chemical("sodium-sulfate", "硫酸鈉"),
+  chemical("ammonium-sulfate", "硫酸銨"),
+  chemical("ammonium-nitrate", "硝酸銨"),
+  chemical("phosphoric-acid", "磷酸"),
+  chemical("sodium-silicate", "矽酸鈉"),
+  chemical("butanone", "丁酮"),
+  chemical("formaldehyde", "甲醛"),
+  chemical("urea", "尿素"),
+  chemical("ethylene-glycol", "乙二醇"),
+  chemical("polypropylene", "聚丙烯"),
+  chemical("ldpe", "低密度聚乙烯"),
+  chemical("polyamide-6", "聚醯胺6"),
   { id: "polyaluminium-chloride", label: "多元氯化鋁", terms: ["聚氯化鋁"], selectors: footprint("多元氯化鋁") },
   // 大豆沙拉油以瓶、桶計，只能查；食用大豆油以公斤計，可算。
   { id: "edible-oil", label: "食用油", terms: ["沙拉油", "食用油", "大豆油", "cooking oil", "soybean oil"], selectors: footprint("大豆沙拉油", "食用大豆油") },
