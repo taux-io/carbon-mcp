@@ -5,7 +5,7 @@
  * （不同年度、不同用途、盤查用與產品碳足跡），選哪一筆取決於只有使用者知道的事，
  * 所以回應一律帶 requires_confirmation 與待確認的問題。
  */
-import { conceptsIn, selectorsFor } from "./concepts";
+import { conceptsIn, insideLongerTerm, selectorsFor } from "./concepts";
 import { DISCLAIMER } from "./engine";
 import { ATTRIBUTION, fail, NOT_FOUND_MESSAGE, notLoaded, summary } from "./service";
 import { findByNames, searchFactors } from "./store";
@@ -125,13 +125,28 @@ export interface MatchParams {
   limit?: number;
 }
 
+/**
+ * 直接搜尋會在別名出現在描述裡時就算符合。別名若只出現在一個更長的說法之內
+ * （「飲用水」裡的自來水別名「用水」），那不是使用者在說這個係數，不算。
+ */
+function viaOwnWord(f: StoredFactor, description: string): boolean {
+  const text = description.toLowerCase();
+  const own = [f.name, f.name_en ?? "", ...f.aliases].join(" ").toLowerCase();
+  if (text.trim().split(/\s+/).every((t) => own.includes(t))) return true;
+  const hits = f.aliases.map((a) => a.toLowerCase()).filter((a) => a.length >= 2 && text.includes(a));
+  return hits.length === 0 || hits.some((a) => !insideLongerTerm(description, a));
+}
+
 export async function matchActivity(db: D1Database, p: MatchParams) {
   const concepts = conceptsIn(p.description);
   const found = new Map<string, { factor: StoredFactor; order: number; via: string }>();
 
   // 先看描述本身是否直接就是官方名稱裡的字（「聚丙烯 250 公斤」）。
   const direct = await searchFactors(db, { query: p.description, year: p.year, limit: 50, offset: 0 });
-  for (const f of direct.items) found.set(f.id, { factor: f, order: -1, via: "名稱或別名直接符合" });
+  for (const f of direct.items) {
+    if (!viaOwnWord(f, p.description)) continue;
+    found.set(f.id, { factor: f, order: -1, via: "名稱或別名直接符合" });
+  }
 
   for (const concept of concepts) {
     const selectors = selectorsFor(concept, p.description);

@@ -30,6 +30,15 @@ const CFP_FIXTURE = [
   cfp("郵局郵件遞送服務", "0.205", "公克(g)", "環境部", "2020"),
   cfp("廢（污）水處理服務（高雄市楠梓污水處理廠）", "0.4", "立方公尺(m3)", "環境部", "2018"),
   cfp("廢水處理排放服務(南部科學工業園區管理局-台南園區)", "0.77", "公噸(mt)", "環境部", "2014"),
+  cfp("包裝飲用水", "0.0004379", "毫升(ml)", "環境部氣候變遷署", "2026"),
+  cfp("瓶裝水（600ml，PET包裝）", "0.14", "瓶", "名牌食品股份有限公司", "2019"),
+  cfp("洗手乳", "0.001133", "毫升(ml)", "環境部氣候變遷署", "2026"),
+  cfp("洗碗精（1000ml）", "2", "瓶", "德大生技有限公司", "2018"),
+  cfp("洗衣粉", "1.34", "公斤(kg)", "清淨海生技股份有限公司", "2017"),
+  cfp("潤滑油(未燃燒，2022)", "1.09", "公斤(kg)", "環境部氣候變遷署", "2025"),
+  cfp("再生料-廢電子電器暨廢資訊物品-廢潤滑油", "0.1", "公斤(kg)", "環境部", "2015"),
+  cfp("筆記型電腦(11.6吋)", "81", "台", "環境部、宏碁股份有限公司、廣達電腦股份有限公司", "2016"),
+  cfp("筆記型電腦鍵盤", "0.89", "個", "環境部、宏碁股份有限公司", "2016"),
 ];
 
 let db: D1Database;
@@ -236,6 +245,62 @@ describe("accommodation, postage and wastewater", () => {
       "廢（污）水處理服務（高雄市楠梓污水處理廠）": "compatible",
       "廢水處理排放服務(南部科學工業園區管理局-台南園區)": "incompatible",
     });
+  });
+});
+
+describe("office consumables and equipment", () => {
+  it("maps drinking water to packaged drinking water, not tap water", async () => {
+    expect(conceptsIn("飲用水").map((c) => c.id)).toEqual(["drinking-water"]);
+    expect(conceptsIn("辦公室用水").map((c) => c.id)).toEqual(["water"]);
+    const m = await match("辦公室飲用水", { unit: "L" });
+    expect(m.candidates.every((c) => c.factor.category === "product_footprint")).toBe(true);
+    const fit = Object.fromEntries(m.candidates.map((c) => [c.factor.name, c.unit_fit]));
+    expect(fit).toEqual({ 包裝飲用水: "convertible", "瓶裝水（600ml，PET包裝）": "lookup_only" });
+  });
+
+  it("keeps tap water for 用水 and 自來水, where the user does mean tap water", async () => {
+    for (const d of ["辦公室用水", "自來水"]) expect((await match(d)).candidates.some((c) => c.factor.category === "water"), d).toBe(true);
+  });
+
+  it("reads the official name 包裝飲用水 as drinking water, not packaging", () => {
+    expect(conceptsIn("包裝飲用水").map((c) => c.id)).toEqual(["drinking-water"]);
+  });
+
+  it("does not take a generator's fuel use for engine oil", () => {
+    expect(conceptsIn("發電機油耗").map((c) => c.id)).toEqual([]);
+    expect(conceptsIn("柴油發電機").map((c) => c.id)).toEqual(["diesel"]);
+    expect(conceptsIn("發電機換機油").map((c) => c.id)).toEqual(["lubricant"]);
+  });
+
+  it("maps 礦泉水 to the same candidates", async () => {
+    expect(names(await match("礦泉水")).sort()).toEqual(["包裝飲用水", "瓶裝水（600ml，PET包裝）"]);
+  });
+
+  it("expands 清潔用品 to every cleaning product and narrows a named one", async () => {
+    expect(names(await match("清潔用品")).sort()).toEqual(["洗手乳", "洗碗精（1000ml）", "洗衣粉"].sort());
+    const m = await match("洗手乳補充", { unit: "L" });
+    expect(names(m)).toEqual(["洗手乳"]);
+    expect(m.candidates[0].unit_fit).toBe("convertible");
+  });
+
+  it("maps engine oil to lubricant factors, recycled lubricant included for the user to rule out", async () => {
+    const m = await match("公務車換機油", { unit: "kg" });
+    expect(m.matched_concepts).toEqual(["潤滑油"]);
+    expect(names(m).sort()).toEqual(["再生料-廢電子電器暨廢資訊物品-廢潤滑油", "潤滑油(未燃燒，2022)"]);
+    expect(m.candidates.every((c) => c.unit_fit === "compatible")).toBe(true);
+  });
+
+  it("maps a laptop purchase to the laptop factors, which are per unit and cannot be calculated", async () => {
+    const m = await match("採購筆電 5 台");
+    expect(names(m).sort()).toEqual(["筆記型電腦(11.6吋)", "筆記型電腦鍵盤"]);
+    expect(m.candidates.every((c) => c.unit_fit === "lookup_only")).toBe(true);
+  });
+
+  it("still finds nothing for stationery or general computer equipment", async () => {
+    for (const d of ["文具用品", "電腦設備"]) {
+      const r = await matchActivity(db, { description: d });
+      expect(r.ok, d).toBe(false);
+    }
   });
 });
 

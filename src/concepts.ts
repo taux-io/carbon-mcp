@@ -113,15 +113,35 @@ export const CONCEPTS: Concept[] = [
   // 官方名稱有「廢（污）水處理服務」與「廢水處理排放服務」兩種寫法，括號還分全形半形，共同的字只有「水處理」。
   // 「污水費」「廢水費」要單獨列：「污水」與自來水的「水費」一樣長，不列的話會被當成水費。
   { id: "wastewater", label: "廢（污）水處理", terms: ["污水費", "廢水費", "污水", "廢水", "下水道", "wastewater", "sewage"], selectors: footprint("水處理") },
+  // 「飲用水」要單獨列：它含有自來水的「用水」，不列的話瓶裝飲用水會被當成自來水。
+  // 「包裝飲用水」也要單獨列，否則剩下的「包裝」會帶出包裝材料。桶裝水沒有官方係數，不收。
+  {
+    id: "drinking-water", label: "包裝飲用水",
+    terms: ["包裝飲用水", "飲用水", "瓶裝水", "礦泉水", "包裝水", "bottled water", "mineral water", "drinking water"],
+    selectors: footprint("包裝飲用水", "瓶裝水"),
+  },
+  // 不收「清潔費」：那多半是清潔服務或垃圾清運，不是清潔用品。
+  {
+    id: "cleaning", label: "清潔用品",
+    terms: ["清潔用品", "清潔劑", "洗手乳", "洗碗精", "洗潔精", "洗衣粉", "cleaning supplies", "detergent", "hand soap"],
+    selectors: footprint("洗手乳", "洗碗精", "洗潔精", "洗衣粉"),
+  },
+  // 名稱含「潤滑油」的也有再生料（廢潤滑油），一併列出，由使用者排除。
+  { id: "lubricant", label: "潤滑油", terms: ["潤滑油", "機油", "lubricant", "engine oil"], selectors: footprint("潤滑油") },
+  // 官方只有一款 11.6 吋筆電與它的零件、包材，都以件數計。「電腦設備」不對到這裡：桌機、螢幕、伺服器都沒有係數，帶出筆電會誤導。
+  { id: "laptop", label: "筆記型電腦", terms: ["筆電", "筆記型電腦", "laptop", "notebook computer"], selectors: footprint("筆記型電腦") },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   { id: "waste", label: "廢棄物處理", terms: ["廢棄物", "垃圾", "清運", "waste"], selectors: footprint("廢棄物", "焚化", "掩埋") },
 ];
 
 interface TermOwner { concept: Concept; occasion: boolean }
 
+/** 不屬於任何概念、只用來佔住字的詞：「發電機油耗」的「機油」不是潤滑油。 */
+const NOT_TERMS = ["發電機"];
+
 /** 每個說法屬於哪些概念（「水電費」「瓦斯」屬於兩個），長的在前。 */
 const TERMS_LONGEST_FIRST: [string, TermOwner[]][] = (() => {
-  const owners = new Map<string, TermOwner[]>();
+  const owners = new Map<string, TermOwner[]>(NOT_TERMS.map((t) => [t, []]));
   const add = (t: string, owner: TermOwner) => owners.set(t.toLowerCase(), [...(owners.get(t.toLowerCase()) ?? []), owner]);
   for (const concept of CONCEPTS) {
     for (const t of concept.terms) add(t, { concept, occasion: false });
@@ -130,6 +150,29 @@ const TERMS_LONGEST_FIRST: [string, TermOwner[]][] = (() => {
   return [...owners].sort(([a], [b]) => b.length - a.length);
 })();
 
+function scan(description: string) {
+  let text = description.toLowerCase();
+  const named = new Set<Concept>();
+  const occasion = new Set<Concept>();
+  const claimed: string[] = [];
+  for (const [term, owners] of TERMS_LONGEST_FIRST) {
+    if (!text.includes(term)) continue;
+    for (const o of owners) (o.occasion ? occasion : named).add(o.concept);
+    claimed.push(term);
+    text = text.replaceAll(term, "\u0000");
+  }
+  return { named, occasion, claimed };
+}
+
+/**
+ * 這個字是否只出現在描述裡另一個更長的說法之內（「飲用水」裡的「用水」）。
+ * 官方係數的別名直接比對描述時用它，免得「飲用水」靠自來水的別名「用水」把自來水帶進來。
+ */
+export function insideLongerTerm(description: string, word: string): boolean {
+  const w = word.toLowerCase();
+  return scan(description).claimed.some((t) => t.length > w.length && t.includes(w));
+}
+
 /**
  * 描述裡提到了哪些概念。
  * 長的說法先比對，比對到的字就不再算給短的說法：「污水費」是污水不是自來水的「水費」，
@@ -137,14 +180,7 @@ const TERMS_LONGEST_FIRST: [string, TermOwner[]][] = (() => {
  * 只靠 occasionTerms 符合的概念，在描述裡另有品項時拿掉。
  */
 export function conceptsIn(description: string): Concept[] {
-  let text = description.toLowerCase();
-  const named = new Set<Concept>();
-  const occasion = new Set<Concept>();
-  for (const [term, owners] of TERMS_LONGEST_FIRST) {
-    if (!text.includes(term)) continue;
-    for (const o of owners) (o.occasion ? occasion : named).add(o.concept);
-    text = text.replaceAll(term, "\u0000");
-  }
+  const { named, occasion } = scan(description);
   return CONCEPTS.filter((c) => named.has(c) || (named.size === 0 && occasion.has(c)));
 }
 
