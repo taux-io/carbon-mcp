@@ -62,6 +62,15 @@ const CFP_FIXTURE = [
   cfp("多元氯化鋁", "3.57", "公斤(kg)", "經濟部工業局", "2014"),
   cfp("食用大豆油", "1.23", "公斤(kg)", "衛生福利部食品藥物管理署", "2014"),
   cfp("大豆沙拉油（2L）", "3.4", "瓶", "環境部、台灣糖業股份有限公司小港廠", "2019"),
+  cfp("團體膳食服務(不區分供應的對象) (2019)", "1.29", "每人每餐", "環境部", "2022"),
+  cfp("石膏板", "0.51", "公斤(kg)", "環境部", "2015"),
+  cfp("纖維水泥板/矽酸鈣板", "1.12", "公斤(kg)", "環境部", "2014"),
+  cfp("中密度纖維板", "1.12", "公斤(kg)", "經濟部工業局", "2015"),
+  cfp("磨石子地磚(30cm*30cm*2cm)", "1", "片"),
+  cfp("污泥掩埋處理服務", "0.3", "公斤(kg)", "環境部", "2016"),
+  cfp("廢溶劑蒸餾回收處理服務", "0.212", "公斤(kg)", "環境部", "2020"),
+  cfp("廢棄物焚化處理服務(岡山垃圾焚化廠)", "1", "公噸(mt)"),
+  cfp("氟化鈣污泥處理服務(物理處理)", "1", "公噸(mt)"),
 ];
 
 let db: D1Database;
@@ -398,6 +407,48 @@ describe("steel, chemicals and edible oil", () => {
     const m = await match("沙拉油採購", { unit: "kg" });
     expect(Object.fromEntries(m.candidates.map((c) => [c.factor.name, c.unit_fit]))).toEqual({ 食用大豆油: "compatible", "大豆沙拉油（2L）": "lookup_only" });
     expect(conceptsIn("食用油").map((c) => c.id)).toEqual(["edible-oil"]);
+  });
+});
+
+describe("catering, boards and tiles, sludge and solvents", () => {
+  it("maps staff meals to group catering, which is per person per meal and cannot be calculated", async () => {
+    const m = await match("員工伙食費");
+    expect(names(m)).toEqual(["團體膳食服務(不區分供應的對象) (2019)"]);
+    expect(m.candidates[0].unit_fit).toBe("lookup_only");
+  });
+
+  it("does not take a restaurant meal or a staff dinner for group catering", async () => {
+    for (const d of ["餐費", "部門聚餐"]) expect((await matchActivity(db, { description: d })).ok, d).toBe(false);
+  });
+
+  it("narrows board purchases by the user's word", async () => {
+    const m = await match("隔間石膏板", { unit: "kg" });
+    expect(names(m)).toEqual(["石膏板"]);
+    expect(m.candidates[0].unit_fit).toBe("compatible");
+    expect(names(await match("密集板"))).toEqual(["中密度纖維板"]);
+    expect(names(await match("矽酸鈣板採購"))).toEqual(["纖維水泥板/矽酸鈣板"]);
+    expect(names(await match("地磚採購"))).toEqual(["磨石子地磚(30cm*30cm*2cm)"]);
+  });
+
+  it("expands a partition board to every board and tile", async () => {
+    expect(names(await match("隔間板")).sort()).toEqual(["中密度纖維板", "石膏板", "磨石子地磚(30cm*30cm*2cm)", "纖維水泥板/矽酸鈣板"].sort());
+  });
+
+  it("maps sludge and spent solvent to their own treatment services", async () => {
+    const sludge = await match("污泥處理費", { unit: "kg" });
+    expect(Object.fromEntries(sludge.candidates.map((c) => [c.factor.name, c.unit_fit]))).toEqual({
+      污泥掩埋處理服務: "compatible",
+      "氟化鈣污泥處理服務(物理處理)": "convertible",
+    });
+    expect(names(await match("廢溶劑處理"))).toEqual(["廢溶劑蒸餾回收處理服務"]);
+  });
+
+  it("keeps sludge and solvent treatment out of general refuse collection", async () => {
+    const n = names(await match("垃圾清運", { limit: 25 }));
+    expect(n).toContain("廢棄物焚化處理服務(岡山垃圾焚化廠)");
+    // 污泥掩埋處理服務的名稱含「掩埋」，照一般掩埋處理列出；只因為點名污泥才列的不會出現。
+    expect(n).not.toContain("氟化鈣污泥處理服務(物理處理)");
+    expect(n).not.toContain("廢溶劑蒸餾回收處理服務");
   });
 });
 

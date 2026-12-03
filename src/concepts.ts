@@ -18,6 +18,8 @@ export interface Selector {
   broad?: boolean;
   /** 使用者對這個品項的說法（「高鐵」→「高速鐵路運輸服務」）。描述裡出現就只取這個品項，與點名 keyword 同效。 */
   aliases?: string[];
+  /** 只在描述點名這個品項時才列（「污泥」不屬於一般的「垃圾清運」）。 */
+  specific?: boolean;
 }
 
 export interface Concept {
@@ -36,6 +38,7 @@ export interface Concept {
 const footprint = (...keywords: string[]): Selector[] => keywords.map((keyword) => ({ category: "product_footprint", keyword }));
 const named = (keyword: string, ...aliases: string[]): Selector => ({ category: "product_footprint", keyword, aliases });
 const broad = (keyword: string): Selector => ({ category: "product_footprint", keyword, broad: true });
+const specific = (keyword: string, ...aliases: string[]): Selector => ({ ...named(keyword, ...aliases), specific: true });
 
 export const CONCEPTS: Concept[] = [
   {
@@ -181,7 +184,19 @@ export const CONCEPTS: Concept[] = [
   // 大豆沙拉油以瓶、桶計，只能查；食用大豆油以公斤計，可算。
   { id: "edible-oil", label: "食用油", terms: ["沙拉油", "食用油", "大豆油", "cooking oil", "soybean oil"], selectors: footprint("大豆沙拉油", "食用大豆油") },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
-  { id: "waste", label: "廢棄物處理", terms: ["廢棄物", "垃圾", "清運", "waste"], selectors: footprint("廢棄物", "焚化", "掩埋") },
+  {
+    id: "waste", label: "廢棄物處理",
+    terms: ["廢棄物", "垃圾", "清運", "污泥", "廢溶劑", "waste", "sludge"],
+    selectors: [...footprint("廢棄物", "焚化", "掩埋"), specific("污泥", "sludge"), specific("廢溶劑")],
+  },
+  // 官方只有團體膳食服務（每人每餐，只能查）。「餐費」「聚餐」「員工餐敘」不收：上館子吃飯不是團膳。
+  { id: "catering", label: "團體膳食", terms: ["團膳", "團體膳食", "伙食", "員工餐廳", "catering"], selectors: footprint("團體膳食服務") },
+  // 這些本身就是官方名稱，但描述多一個字（「隔間石膏板」）就對不到。「密集板」是中密度纖維板的俗稱。
+  {
+    id: "board", label: "板材與地磚",
+    terms: ["石膏板", "矽酸鈣板", "纖維板", "密集板", "隔間板", "地磚"],
+    selectors: [named("石膏板"), named("矽酸鈣板"), named("纖維板", "密集板"), named("地磚")],
+  },
 ];
 
 interface TermOwner { concept: Concept; occasion: boolean }
@@ -242,7 +257,7 @@ export function selectorsFor(concept: Concept, description: string): Selector[] 
   const text = description.toLowerCase();
   const said = (word: string) => text.includes(word.toLowerCase());
   const picked = concept.selectors.filter((s) => s.keyword && !s.broad && (said(s.keyword) || (s.aliases ?? []).some(said)));
-  return picked.length ? picked : concept.selectors;
+  return picked.length ? picked : concept.selectors.filter((s) => !s.specific);
 }
 
 /** 給字面搜尋用：這個查詢可以改查哪些官方名稱裡的字。 */
