@@ -53,6 +53,30 @@ const fp = (keyword: string): Selector => ({ category: "product_footprint", keyw
 const NOT_PAPER = ["紙架", "紙箱包裝", "紙袋裝", "罐裝", "瓶裝"];
 // 柴油不排除「車」：「公務車柴油」的描述含「車」，排除就會失效。
 const NOT_FUEL = ["貨車", "客車", "遊覽車", "垃圾車", "運輸服務"];
+// 「茶葉」不是茶葉蛋，也不是鋁箔包裝的茶飲料、擂茶與綠茶洗髮精。
+const NOT_TEA = ["茶葉蛋", "鋁箔包裝", "擂茶", "洗髮精"];
+
+/**
+ * 化學品的官方名稱直接搜尋就找得到，但它也是別的化學品名稱的一部分：「硫酸」之於「硫酸鈉」「亞硫酸鈉」，
+ * 「甲苯」之於「二甲苯」。右邊是那些名稱裡的字，候選不列它們；描述說的就是其中之一（「硫酸鈉」）時，
+ * 那個字會佔住描述（見 NOT_TERMS），不算這個化學品。
+ */
+const LOOKALIKES = {
+  // 官方沒有甲苯的係數，名稱含「甲苯」的都是二甲苯；說「甲苯」查不到，不拿二甲苯代替。
+  甲苯: ["二甲苯"],
+  硫酸: ["亞硫酸", "過硫酸", "硫代硫酸", "硫酸鈉", "硫酸銨", "硫酸鹽", "硫酸酯"],
+  硝酸: ["亞硝酸", "硝酸銨", "硝酸鈉"],
+  // 冰醋酸就是醋酸，照列。
+  醋酸: ["醋酸乙烯", "醋酸丙烯酯"],
+  乙醇: ["乙醇胺"],
+  // 「冰醋酸(甲醇羰基化法)」是用甲醇做的醋酸，不是甲醇。
+  甲醇: ["冰醋酸"],
+  // 「多元氯化鋁(鋁灰鹽酸法)」是用鹽酸做的多元氯化鋁。單說「鹽」不處理：只有一個字，會吃掉「鹽酸」這類說法。
+  鹽酸: ["鹽酸法"],
+};
+const chemical = (id: string, keyword: keyof typeof LOOKALIKES, ...terms: string[]): Concept => ({
+  id, label: keyword, terms: [keyword, ...terms], selectors: [excluding(fp(keyword), ...LOOKALIKES[keyword])],
+});
 
 export const CONCEPTS: Concept[] = [
   {
@@ -226,11 +250,29 @@ export const CONCEPTS: Concept[] = [
   // 不收「PAC」：英文比對不分大小寫，會配到 package、space。
   { id: "sodium-hydroxide", label: "氫氧化鈉", terms: ["液鹼", "燒鹼", "片鹼", "苛性鈉", "caustic soda"], selectors: footprint("氫氧化鈉") },
   { id: "sodium-hypochlorite", label: "次氯酸鈉", terms: ["漂白水", "bleach"], selectors: footprint("次氯酸鈉") },
-  // 「乙醇」也會帶出乙醇胺，由使用者排除。
-  { id: "ethanol", label: "乙醇", terms: ["酒精"], selectors: footprint("乙醇") },
+  { id: "hydrogen-peroxide", label: "過氧化氫", terms: ["雙氧水"], selectors: footprint("過氧化氫") },
+  // 不收單說「蘇打」：蘇打餅乾、蘇打水都不是化學品，「小蘇打」與「純鹼」也是不同的東西。
+  { id: "sodium-bicarbonate", label: "碳酸氫鈉", terms: ["小蘇打", "蘇打粉", "baking soda"], selectors: footprint("碳酸氫鈉") },
+  { id: "sodium-carbonate", label: "碳酸鈉", terms: ["純鹼", "蘇打灰", "soda ash"], selectors: footprint("碳酸鈉") },
+  chemical("toluene", "甲苯", "toluene"),
+  chemical("sulfuric-acid", "硫酸"),
+  chemical("nitric-acid", "硝酸"),
+  chemical("acetic-acid", "醋酸"),
+  chemical("ethanol", "乙醇", "酒精"),
+  chemical("methanol", "甲醇"),
+  chemical("hydrochloric-acid", "鹽酸"),
   { id: "polyaluminium-chloride", label: "多元氯化鋁", terms: ["聚氯化鋁"], selectors: footprint("多元氯化鋁") },
   // 大豆沙拉油以瓶、桶計，只能查；食用大豆油以公斤計，可算。
   { id: "edible-oil", label: "食用油", terms: ["沙拉油", "食用油", "大豆油", "cooking oil", "soybean oil"], selectors: footprint("大豆沙拉油", "食用大豆油") },
+  // 官方以公斤計的食品；「雞腿」也可能是帶骨的，由使用者確認。牛肉、蔬菜、水果沒有官方係數，不收。
+  { id: "chicken", label: "雞肉", terms: ["雞肉", "雞胸", "雞腿", "chicken"], selectors: footprint("白肉雞") },
+  { id: "milk", label: "鮮乳", terms: ["牛奶", "鮮奶", "牛乳", "milk"], selectors: footprint("鮮乳") },
+  { id: "sugar", label: "蔗糖", terms: ["砂糖", "白糖", "二砂", "sugar"], selectors: footprint("蔗糖") },
+  { id: "table-salt", label: "食鹽", terms: ["食鹽", "鹽巴", "食用鹽", "table salt"], selectors: footprint("精鹽") },
+  {
+    id: "tea", label: "茶葉", terms: ["茶葉", "tea leaves"],
+    selectors: [excluding(fp("紅茶"), ...NOT_TEA), excluding(fp("烏龍茶"), ...NOT_TEA), excluding(fp("綠茶"), ...NOT_TEA)],
+  },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   // 不用「焚化」當 selector：官方的焚化處理服務名稱都含「廢棄物」，而含「焚化」的另一筆是鹽酸（廢液焚化回收法），是化學品。
   {
@@ -250,8 +292,16 @@ export const CONCEPTS: Concept[] = [
 
 interface TermOwner { concept: Concept; occasion: boolean }
 
-/** 不屬於任何概念、只用來佔住字的詞：「發電機油耗」的「機油」不是潤滑油。 */
-const NOT_TERMS = ["發電機"];
+/**
+ * 不屬於任何概念、只用來佔住字的詞：「發電機油耗」的「機油」不是潤滑油，「冷凍食品」的「冷凍」不是冷媒。
+ * 冷凍設備、冷凍庫照樣是冷媒。化學品名稱裡含另一個化學品的（「硫酸鈉」）也在這裡，見 chemical()。
+ */
+const NOT_TERMS = [
+  "發電機",
+  "冷凍食品", "冷凍食材", "冷凍蔬菜", "冷凍蝦", "冷凍白蝦", "冷凍毛豆", "冷凍魚", "冷凍肉", "冷凍水餃",
+  "茶葉蛋",
+  ...Object.values(LOOKALIKES).flat(),
+];
 
 /** 每個說法屬於哪些概念（「水電費」「瓦斯」屬於兩個），長的在前。 */
 const TERMS_LONGEST_FIRST: [string, TermOwner[]][] = (() => {

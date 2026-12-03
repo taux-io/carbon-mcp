@@ -105,6 +105,48 @@ const CFP_FIXTURE = [
   cfp("再生料-廢輪胎-再生碳黑", "1", "公斤(kg)"),
   cfp("再生料-廢輪胎-橡膠粉", "1", "公斤(kg)"),
   cfp("再生料-廢容器-PET廢塑膠片（含容器廢棄階段）", "1", "公斤(kg)"),
+  cfp("白肉雞", "1", "公斤(kg)"),
+  cfp("鮮乳", "1", "公斤(kg)"),
+  cfp("優酪乳", "1", "公斤(kg)"),
+  cfp("蔗糖", "1", "公斤(kg)"),
+  cfp("精鹽(食用鹽)", "1", "公斤(kg)"),
+  cfp("過氧化氫，30％", "1", "公斤(kg)"),
+  cfp("碳酸氫鈉", "1", "公斤(kg)"),
+  cfp("碳酸鈉", "1", "公斤(kg)"),
+  cfp("紅茶", "1", "公斤(kg)"),
+  cfp("紅茶(250ml，鋁箔包裝)", "1", "包"),
+  cfp("綠茶（品種：青心大冇）", "1", "袋(pcs)"),
+  cfp("綠茶擂茶", "1", "包"),
+  cfp("綠茶洗髮精（1000ml）", "1", "瓶"),
+  cfp("高山烏龍茶(有烘培-部分發酵)", "1", "包"),
+  cfp("茶葉蛋", "1", "包"),
+  cfp("養殖冷凍白蝦", "1", "公斤(kg)"),
+  cfp("冷凍毛豆仁", "1", "包(pcs)"),
+  cfp("二甲苯", "1", "公斤(kg)"),
+  cfp("對二甲苯/鄰二甲苯", "1", "公斤(kg)"),
+  cfp("硫酸，98％", "1", "公斤(kg)"),
+  cfp("濃硫酸", "1", "公斤(kg)"),
+  cfp("發煙硫酸", "1", "公斤(kg)"),
+  cfp("硫酸鈉", "1", "公斤(kg)"),
+  cfp("亞硫酸鈉", "1", "公斤(kg)"),
+  cfp("硫酸銨", "1", "公斤(kg)"),
+  cfp("過硫酸鈉", "1", "公斤(kg)"),
+  cfp("硫代硫酸鈉(結晶、無水)", "1", "公斤(kg)"),
+  cfp("硫酸酯鹽界面活性劑", "1", "公斤(kg)"),
+  cfp("闊葉樹漂白硫酸鹽紙漿", "1", "公斤(kg)"),
+  cfp("硝酸，98％", "1", "公斤(kg)"),
+  cfp("硝酸銨", "1", "公斤(kg)"),
+  cfp("硝酸鈉 (非肥料用)", "1", "公斤(kg)"),
+  cfp("亞硝酸鹽(工業鹽)", "1", "公斤(kg)"),
+  cfp("冰醋酸(甲醇羰基化法)", "1", "公斤(kg)"),
+  cfp("冰醋酸(醋酸甲酯與甲醇共沸物羰基合成法)", "1", "公斤(kg)"),
+  cfp("醋酸乙烯單體", "1", "公斤(kg)"),
+  cfp("乙烯醋酸乙烯酯共聚物(EVA)", "1", "公斤(kg)"),
+  cfp("環氧氯丙烷(醋酸丙烯酯製程)", "1", "公斤(kg)"),
+  cfp("甲醇", "1", "公斤(kg)"),
+  cfp("乙醇胺", "1", "公斤(kg)"),
+  cfp("鹽酸，37％", "1", "公斤(kg)"),
+  cfp("多元氯化鋁(鋁灰鹽酸法)", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -434,7 +476,7 @@ describe("steel, chemicals and edible oil", () => {
     expect(names(await match("燒鹼"))).toEqual(["氫氧化鈉，32％"]);
     expect(names(await match("漂白水"))).toEqual(["次氯酸鈉(工業用)"]);
     expect(names(await match("消毒酒精"))).toEqual(["乙醇"]);
-    expect(names(await match("聚氯化鋁採購"))).toEqual(["多元氯化鋁"]);
+    expect(names(await match("聚氯化鋁採購")).sort()).toEqual(["多元氯化鋁", "多元氯化鋁(鋁灰鹽酸法)"]);
   });
 
   it("maps salad and cooking oil to soybean oil", async () => {
@@ -641,6 +683,53 @@ describe("names that contain the word but are something else", () => {
       expect(n, description).not.toContain("不鏽鋼衛生紙架(9307S，抽取式)");
     }
     expect(names(await match("不鏽鋼置物架", { limit: 25 }))).toContain("不鏽鋼雙層牆角架(5326S)");
+  });
+});
+
+describe("food, chemical nicknames and chemicals named inside other chemicals", () => {
+  const sorted = async (description: string) => names(await match(description, { limit: 25 })).sort();
+  const noCandidates = async (description: string) => {
+    const r = await matchActivity(db, { description });
+    expect(r.ok, description).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("no_candidates");
+  };
+
+  it("maps chicken, milk, sugar and table salt to the official food names", async () => {
+    for (const d of ["雞肉", "雞胸肉", "雞腿"]) expect(await sorted(d), d).toEqual(["白肉雞"]);
+    for (const d of ["牛奶", "鮮奶"]) expect(await sorted(d), d).toEqual(["鮮乳"]);
+    for (const d of ["砂糖", "白糖", "二砂"]) expect(await sorted(d), d).toEqual(["蔗糖"]);
+    for (const d of ["食鹽", "鹽巴"]) expect(await sorted(d), d).toEqual(["精鹽(食用鹽)"]);
+  });
+
+  it("maps hydrogen peroxide, baking soda and soda ash nicknames", async () => {
+    expect(await sorted("雙氧水")).toEqual(["過氧化氫，30％"]);
+    expect(await sorted("小蘇打")).toEqual(["碳酸氫鈉"]);
+    expect(await sorted("純鹼")).toEqual(["碳酸鈉"]);
+  });
+
+  it("maps tea leaves to tea, not to tea eggs, foil-pack drinks or shampoo", async () => {
+    expect(await sorted("茶葉")).toEqual(["紅茶", "綠茶（品種：青心大冇）", "高山烏龍茶(有烘培-部分發酵)"].sort());
+    expect(await sorted("茶葉蛋")).toEqual(["茶葉蛋"]);
+  });
+
+  it("does not treat frozen food as refrigerant", async () => {
+    await noCandidates("冷凍食品");
+    expect(await sorted("冷凍白蝦")).toEqual(["養殖冷凍白蝦"]);
+    expect(await sorted("冷凍毛豆")).toEqual(["冷凍毛豆仁"]);
+    expect((await match("冷凍庫冷媒")).total_candidates).toBe(46);
+  });
+
+  it("lists only the chemical itself, not chemicals whose names contain it", async () => {
+    await noCandidates("甲苯");
+    expect(await sorted("二甲苯")).toEqual(["二甲苯", "對二甲苯/鄰二甲苯"].sort());
+    expect(await sorted("硫酸")).toEqual(["硫酸，98％", "濃硫酸", "發煙硫酸"].sort());
+    expect(await sorted("硫酸鈉")).not.toContain("硫酸，98％");
+    expect(await sorted("硝酸")).toEqual(["硝酸，98％"]);
+    expect(await sorted("醋酸")).toEqual(["冰醋酸(甲醇羰基化法)", "冰醋酸(醋酸甲酯與甲醇共沸物羰基合成法)"].sort());
+    for (const d of ["乙醇", "酒精"]) expect(await sorted(d), d).toEqual(["乙醇"]);
+    expect(await sorted("乙醇胺")).toEqual(["乙醇胺"]);
+    expect(await sorted("甲醇")).toEqual(["甲醇"]);
+    expect(await sorted("鹽酸")).toEqual(["鹽酸，32％（工業級，廢氣/廢液焚化回收法）", "鹽酸，37％"].sort());
   });
 });
 
