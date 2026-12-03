@@ -184,10 +184,11 @@ export const CONCEPTS: Concept[] = [
   // 大豆沙拉油以瓶、桶計，只能查；食用大豆油以公斤計，可算。
   { id: "edible-oil", label: "食用油", terms: ["沙拉油", "食用油", "大豆油", "cooking oil", "soybean oil"], selectors: footprint("大豆沙拉油", "食用大豆油") },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
+  // 不用「焚化」當 selector：官方的焚化處理服務名稱都含「廢棄物」，而含「焚化」的另一筆是鹽酸（廢液焚化回收法），是化學品。
   {
     id: "waste", label: "廢棄物處理",
     terms: ["廢棄物", "垃圾", "清運", "污泥", "廢溶劑", "waste", "sludge"],
-    selectors: [...footprint("廢棄物", "焚化", "掩埋"), specific("污泥", "sludge"), specific("廢溶劑")],
+    selectors: [...footprint("廢棄物", "掩埋"), specific("污泥", "sludge"), specific("廢溶劑")],
   },
   // 官方只有團體膳食服務（每人每餐，只能查）。「餐費」「聚餐」「員工餐敘」不收：上館子吃飯不是團膳。
   { id: "catering", label: "團體膳食", terms: ["團膳", "團體膳食", "伙食", "員工餐廳", "catering"], selectors: footprint("團體膳食服務") },

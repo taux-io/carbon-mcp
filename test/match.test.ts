@@ -71,6 +71,8 @@ const CFP_FIXTURE = [
   cfp("廢溶劑蒸餾回收處理服務", "0.212", "公斤(kg)", "環境部", "2020"),
   cfp("廢棄物焚化處理服務(岡山垃圾焚化廠)", "1", "公噸(mt)"),
   cfp("氟化鈣污泥處理服務(物理處理)", "1", "公噸(mt)"),
+  cfp("鹽酸，32％（工業級，廢氣/廢液焚化回收法）", "1", "公斤(kg)"),
+  cfp("廢棄物焚化清理服務(南部科學工業園區-台南園區)", "1", "公噸(mt)"),
 ];
 
 let db: D1Database;
@@ -449,6 +451,22 @@ describe("catering, boards and tiles, sludge and solvents", () => {
     // 污泥掩埋處理服務的名稱含「掩埋」，照一般掩埋處理列出；只因為點名污泥才列的不會出現。
     expect(n).not.toContain("氟化鈣污泥處理服務(物理處理)");
     expect(n).not.toContain("廢溶劑蒸餾回收處理服務");
+  });
+
+  it("lists only waste treatment for incineration, not products made by it", async () => {
+    // 鹽酸的製程名稱含「焚化」，但它是化學品，不是廢棄物處理服務。
+    for (const description of ["垃圾清運", "廢棄物焚化"]) {
+      const n = names(await match(description, { limit: 25 }));
+      expect(n).toContain("廢棄物焚化處理服務(岡山垃圾焚化廠)");
+      expect(n).toContain("廢棄物焚化清理服務(南部科學工業園區-台南園區)");
+      expect(n).not.toContain("鹽酸，32％（工業級，廢氣/廢液焚化回收法）");
+    }
+  });
+
+  it("still finds the hydrochloric acid by its own name", async () => {
+    const r = await search(db, { query: "鹽酸", limit: 10 });
+    if (!("factors" in r)) throw new Error("expected a search result");
+    expect(r.factors.map((f) => f.name)).toContain("鹽酸，32％（工業級，廢氣/廢液焚化回收法）");
   });
 });
 
