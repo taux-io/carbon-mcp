@@ -125,6 +125,21 @@ export interface MatchParams {
   limit?: number;
 }
 
+/**
+ * 「再生料-廢冰箱-廢R12冷媒」的係數算的是從廢冰箱回收的冷媒，不是冰箱。描述的字只出現在中間的回收來源段時，
+ * 這筆不是使用者要的；出現在再生產物段（「鋁」對「…-廢鋁」）或描述說了「再生」時才算。
+ * 只用在 match_activity 的直接搜尋結果；用詞對照帶出的（「銅材」→「…-廢銅」）與 search_emission_factors 不受影響。
+ */
+function onlyRecycledSource(name: string, description: string): boolean {
+  const [prefix, , ...rest] = name.split("-");
+  if (prefix !== "再生料" || rest.length === 0) return false;
+  const text = description.toLowerCase();
+  if (text.includes("再生")) return false;
+  // 括號裡是說明（「PET廢塑膠片（含容器廢棄階段）」），不是再生產物。
+  const product = rest.join("-").replace(/[（(][^）)]*[）)]/g, "").toLowerCase();
+  return !text.split(/\s+/).some((word) => word && product.includes(word));
+}
+
 export async function matchActivity(db: D1Database, p: MatchParams) {
   const concepts = conceptsIn(p.description);
   const found = new Map<string, { factor: StoredFactor; order: number; via: string }>();
@@ -133,8 +148,13 @@ export async function matchActivity(db: D1Database, p: MatchParams) {
   const direct = await searchFactors(db, { query: p.description, year: p.year, limit: 50, offset: 0 });
   // 「水泥」直接搜尋得到「水性水泥漆」：字面上符合，但用詞對照已知它不是水泥。
   const excluded = excludedWords(concepts, p.description).map((w) => w.toLowerCase());
+  const recycledOnly: string[] = [];
   for (const f of direct.items) {
     if (excluded.some((w) => f.name.toLowerCase().includes(w))) continue;
+    if (onlyRecycledSource(f.name, p.description)) {
+      recycledOnly.push(f.name);
+      continue;
+    }
     found.set(f.id, { factor: f, order: -1, via: "名稱或別名直接符合" });
   }
 
@@ -157,10 +177,14 @@ export async function matchActivity(db: D1Database, p: MatchParams) {
   }
 
   if (found.size === 0) {
+    const recycledNote = recycledOnly.length
+      ? `名稱含這段描述的只有回收再生料（例如「${recycledOnly[0]}」），算的是回收後的再生產物，不是這項產品本身。要查再生料，請在描述裡寫「再生料」。`
+      : "";
     return (
       (await notLoaded(db)) ??
-      fail("no_candidates", `${NOT_FOUND_MESSAGE}這段描述對不到任何已收錄的係數。請改用更具體的品項名稱，或用 search_emission_factors 以關鍵字查詢。`, {
+      fail("no_candidates", `${NOT_FOUND_MESSAGE}這段描述對不到任何已收錄的係數。${recycledNote}請改用更具體的品項名稱，或用 search_emission_factors 以關鍵字查詢。`, {
         description: p.description,
+        ...(recycledOnly.length ? { recycled_materials_only: recycledOnly } : {}),
       })
     );
   }

@@ -79,6 +79,14 @@ const CFP_FIXTURE = [
   cfp("密級配瀝青混凝土(混和料比例1.9％)", "1", "公斤(kg)"),
   cfp("冷軋塗漆鋼捲", "1", "公斤(kg)"),
   cfp("PVC塑膠管、PVC板", "1", "公斤(kg)"),
+  cfp("再生料-廢冰箱-廢R12冷媒", "1", "公斤(kg)"),
+  cfp("再生料-廢電視機暨廢顯示器-錐管玻璃", "1", "公斤(kg)"),
+  cfp("再生料-廢電子電器暨廢資訊物品-廢鋁", "1", "公斤(kg)"),
+  cfp("再生料-廢電子電器暨廢資訊物品-廢銅", "1", "公斤(kg)"),
+  cfp("再生料-廢照明光源-廢玻璃", "1", "公斤(kg)"),
+  cfp("再生料-廢輪胎-再生碳黑", "1", "公斤(kg)"),
+  cfp("再生料-廢輪胎-橡膠粉", "1", "公斤(kg)"),
+  cfp("再生料-廢容器-PET廢塑膠片（含容器廢棄階段）", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -496,6 +504,44 @@ describe("garbage bags and plastic pipes", () => {
       expect(r.matched_concepts, description).toEqual(["塑膠管"]);
       expect(names(r), description).toEqual(["PVC塑膠管、PVC板"]);
     }
+  });
+});
+
+describe("recycled materials named after what they were recovered from", () => {
+  // 「再生料-廢冰箱-廢R12冷媒」算的是從廢冰箱回收的冷媒，不是冰箱。
+  it("does not offer recycled materials for the product they were recovered from", async () => {
+    for (const description of ["冰箱", "電視", "電器", "照明", "輪胎"]) {
+      const r = await matchActivity(db, { description });
+      if (r.ok) throw new Error(`${description}: expected no candidates, got ${r.candidates.map((c) => c.factor.name).join("、")}`);
+      expect(r.error.code).toBe("no_candidates");
+      expect(r.error.message).toContain("回收再生料");
+      expect(r.error.message).toContain("再生料-");
+    }
+  });
+
+  it("still offers recycled materials named by what they are", async () => {
+    expect(names(await match("鋁", { limit: 25 }))).toContain("再生料-廢電子電器暨廢資訊物品-廢鋁");
+    expect(names(await match("玻璃", { limit: 25 }))).toContain("再生料-廢照明光源-廢玻璃");
+    expect(names(await match("碳黑"))).toEqual(["再生料-廢輪胎-再生碳黑"]);
+    expect(names(await match("銅材", { limit: 25 }))).toContain("再生料-廢電子電器暨廢資訊物品-廢銅");
+  });
+
+  it("offers them all when the description says 再生料 or 再生", async () => {
+    expect(names(await match("再生料", { limit: 25 }))).toContain("再生料-廢冰箱-廢R12冷媒");
+    expect(names(await match("再生 輪胎"))).toEqual(expect.arrayContaining(["再生料-廢輪胎-再生碳黑", "再生料-廢輪胎-橡膠粉"]));
+  });
+
+  it("ignores the bracketed note after the recycled product", async () => {
+    // 「（含容器廢棄階段）」是說明，再生產物是 PET 廢塑膠片，不是容器。
+    const r = await matchActivity(db, { description: "容器" });
+    expect(r.ok ? r.candidates.map((c) => c.factor.name) : []).not.toContain("再生料-廢容器-PET廢塑膠片（含容器廢棄階段）");
+    expect(names(await match("PET廢塑膠片"))).toContain("再生料-廢容器-PET廢塑膠片（含容器廢棄階段）");
+  });
+
+  it("leaves literal search unchanged", async () => {
+    const r = await search(db, { query: "冰箱", limit: 10 });
+    if (!("factors" in r)) throw new Error("expected a search result");
+    expect(r.factors.map((f) => f.name)).toEqual(["再生料-廢冰箱-廢R12冷媒"]);
   });
 });
 
