@@ -184,6 +184,23 @@ const CFP_FIXTURE = [
   cfp("筆記型電腦包裝紙箱(三層一浪)", "1", "個"),
   cfp("筆記型電腦觸控板", "1", "片"),
   cfp("聚氯乙烯(膠膜，膠布，電線電纜用)", "1", "公斤(kg)"),
+  cfp("食用醋(糯米醋)", "1", "公斤(kg)"),
+  cfp("食用醋(酒粕醋)", "1", "公斤(kg)"),
+  cfp("竹醋液(以土窯生產)", "1", "公斤(kg)"),
+  cfp("有機越光米", "1", "公斤(kg)"),
+  cfp("良質米(高雄139號品種)", "1", "包"),
+  cfp("可樂(寶特瓶裝，600ml)", "1", "瓶"),
+  cfp("柳橙汁(寶特瓶裝，450ml)", "1", "瓶"),
+  cfp("豆漿(450ml，鋁箔包裝)", "1", "盒"),
+  cfp("綠茶(250ml，鋁箔包裝)", "1", "包"),
+  cfp("沐浴乳(15ml，鋁箔包裝)", "1", "包"),
+  cfp("高粱酒(58度，600ml)", "1", "瓶"),
+  cfp("醬油(黃豆釀造)", "1", "公斤(kg)"),
+  cfp("味噌", "1", "公斤(kg)"),
+  cfp("新型高爐水泥(50kg，紙袋裝)", "1", "包"),
+  cfp("地質改良處理劑(50kg，紙袋裝)", "1", "包"),
+  cfp("未漂白牛皮紙袋和麻袋用紙", "1", "公斤(kg)"),
+  cfp("緩衝材料組裝用熱熔膠", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -648,14 +665,16 @@ describe("packaging materials and coated paper", () => {
       ["伸縮膜", ["伸縮膜(LLDPE)"]],
       ["棧板膜", ["伸縮膜(LLDPE)"]],
       ["保麗龍", ["發泡聚苯乙烯"]],
-      ["EPS 緩衝材", ["發泡聚苯乙烯"]],
       ["PET瓶", ["寶特瓶瓶身"]],
     ];
     for (const [description, expected] of cases) {
       const r = await match(description);
       expect(r.matched_concepts, description).toEqual(["包裝材料"]);
       expect([...new Set(names(r))], description).toEqual(expected);
-    }
+    }    // 「緩衝材」本身查不到，但描述點名了 EPS，候選仍是發泡聚苯乙烯。
+    const eps = await match("EPS 緩衝材");
+    expect(eps.matched_concepts).toEqual(["包裝材料", "緩衝材"]);
+    expect([...new Set(names(eps))]).toEqual(["發泡聚苯乙烯"]);
   });
 
   it("lists the new packaging materials under packaging in general", async () => {
@@ -1049,5 +1068,53 @@ describe("copy paper, aluminium windows, gear oil and coffee; batteries, laptop 
   it("finds nothing for wire and cable instead of the PVC resin made for them", async () => {
     for (const d of ["電線", "電纜", "電線電纜"]) await none(d);
     expect(names(await match("電線電纜用聚氯乙烯"))).toContain("聚氯乙烯(膠膜，膠布，電線電纜用)");
+  });
+});
+
+describe("vinegar, rice, drinks, liquor and seasoning; paper bags and cushioning that are not what was asked", () => {
+  const none = async (d: string) => {
+    const r = await matchActivity(db, { description: d });
+    expect(r.ok, d).toBe(false);
+  };
+  const VINEGAR = ["食用醋(糯米醋)", "食用醋(酒粕醋)"];
+
+  it("maps vinegar to table vinegar, not acetic acid chemicals or bamboo vinegar", async () => {
+    for (const d of ["醋", "白醋", "烏醋", "糯米醋", "vinegar"]) expect(names(await match(d)).sort(), d).toEqual(VINEGAR);
+    expect(names(await match("竹醋液"))).toEqual(["竹醋液(以土窯生產)"]);
+    expect(names(await match("冰醋酸"))).toContain("冰醋酸(甲醇羰基化法)");
+  });
+
+  it("maps white rice to the rice factors and leaves out rice vinegar", async () => {
+    for (const d of ["白米", "稻米", "食米"]) expect(names(await match(d)).sort(), d).toEqual(["有機越光米", "良質米(高雄139號品種)"]);
+  });
+
+  it("maps drinks to soft drinks, juice, carton tea and soy milk, not body wash, water or liquor", async () => {
+    const n = names(await match("飲料", { limit: 25 })).sort();
+    expect(n).toEqual(["可樂(寶特瓶裝，600ml)", "奶茶(250ml，鋁箔包裝)", "柳橙汁(寶特瓶裝，450ml)", "紅茶(250ml，鋁箔包裝)", "綠茶(250ml，鋁箔包裝)", "豆漿(450ml，鋁箔包裝)"]);
+    expect(names(await match("飲品"))).toEqual(expect.arrayContaining(["可樂(寶特瓶裝，600ml)"]));
+    expect(names(await match("果汁"))).toEqual(["柳橙汁(寶特瓶裝，450ml)"]);
+  });
+
+  it("maps liquor to beer and sorghum liquor", async () => {
+    for (const d of ["酒類", "酒水"]) expect(names(await match(d)).sort(), d).toEqual(["經典台灣啤酒(600 ml，玻璃瓶裝)", "高粱酒(58度，600ml)"]);
+  });
+
+  it("maps seasoning to soy sauce, vinegar, salt, sugar and miso", async () => {
+    for (const d of ["調味料", "調味品"]) {
+      expect(names(await match(d, { limit: 25 })).sort(), d).toEqual(["味噌", "精鹽(食用鹽)", "蔗糖", "醬油(黃豆釀造)", ...VINEGAR].sort());
+    }
+  });
+
+  it("does not list cement or soil treatment sold in paper bags for paper bags", async () => {
+    expect(names(await match("紙袋"))).toEqual(["未漂白牛皮紙袋和麻袋用紙"]);
+    const bagged = names(await match("紙袋裝水泥"));
+    expect(bagged).toContain("新型高爐水泥(50kg，紙袋裝)");
+    expect(bagged).not.toContain("未漂白牛皮紙袋和麻袋用紙");
+    expect(bagged).not.toContain("地質改良處理劑(50kg，紙袋裝)");
+  });
+
+  it("finds nothing for cushioning instead of the hot-melt glue used to assemble it", async () => {
+    for (const d of ["緩衝材", "緩衝材料"]) await none(d);
+    expect(names(await match("緩衝材料組裝用熱熔膠"))).toEqual(["緩衝材料組裝用熱熔膠"]);
   });
 });

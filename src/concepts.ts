@@ -309,6 +309,18 @@ export const CONCEPTS: Concept[] = [
   // 官方以公斤計的食品；「雞腿」也可能是帶骨的，由使用者確認。牛肉、蔬菜、水果沒有官方係數，不收。
   { id: "chicken", label: "雞肉", terms: ["雞肉", "雞胸", "雞腿", "chicken"], selectors: footprint("白肉雞") },
   { id: "milk", label: "鮮乳", terms: ["牛奶", "鮮奶", "牛乳", "milk"], selectors: footprint("鮮乳") },
+  // 「醋」也是醋酸的字，只取食用醋；冰醋酸、醋酸乙烯由化學品的說法佔住，竹醋液放在 NOT_TERMS。
+  { id: "vinegar", label: "食用醋", terms: ["醋", "白醋", "烏醋", "糯米醋", "食用醋", "vinegar"], selectors: [excluding(fp("食用醋"), "醋酸", "竹醋液")] },
+  // 官方的米都以品種命名（越光米、良質米、香米），沒有共同的字，只能取名稱含「米」的，再排除糯米醋。不收單一個「米」，會撞到米酒、糯米醋。
+  { id: "rice", label: "米", terms: ["白米", "稻米", "食米", "white rice"], selectors: [excluding(fp("米"), "醋")] },
+  // 官方的飲料只有可樂、柳橙汁、鋁箔包茶飲與豆漿，都以件數計。瓶裝水與酒類各有自己的說法，不放在這裡；鋁箔包裝的還有沐浴乳。
+  {
+    id: "beverage", label: "飲料", terms: ["飲料", "飲品", "果汁", "beverage", "soft drink", "juice"],
+    selectors: [named("可樂"), named("柳橙汁", "果汁", "juice"), excluding(fp("鋁箔包裝"), "沐浴乳")],
+  },
+  // 不收單一個「酒」：「酒精」是乙醇，「酒粕醋」是醋。
+  { id: "liquor", label: "酒類", terms: ["酒類", "酒水", "alcoholic beverage", "liquor"], selectors: footprint("啤酒", "高粱酒") },
+  { id: "seasoning", label: "調味料", terms: ["調味料", "調味品", "seasoning", "condiment"], selectors: footprint("醬油", "食用醋", "精鹽", "蔗糖", "味噌") },
   { id: "sugar", label: "蔗糖", terms: ["砂糖", "白糖", "二砂", "sugar"], selectors: footprint("蔗糖") },
   { id: "table-salt", label: "食鹽", terms: ["食鹽", "鹽巴", "食用鹽", "table salt"], selectors: footprint("精鹽") },
   {
@@ -336,6 +348,10 @@ export const CONCEPTS: Concept[] = [
   // 官方沒有電池本身的係數（只有廢乾電池的再生料）。名稱含「電池」的是太陽能電池、光電模組與感應式水龍頭，說「電池」不列它們，也不列再生料。
   { id: "battery", label: "電池", terms: ["電池", "乾電池", "鋰電池", "battery"], selectors: [excluding(fp("電池"), "太陽", "矽電池", "水龍頭", "再生料")] },
   // 官方沒有電線電纜的係數，名稱含「電線」的只有做電線用的聚氯乙烯原料。
+  // 名稱含「紙袋」的多半是以紙袋包裝的水泥與地質改良劑；剩下的「未漂白牛皮紙袋和麻袋用紙」是做紙袋的紙，由使用者確認。
+  { id: "paper-bag", label: "紙袋", terms: ["紙袋"], selectors: [excluding(fp("紙袋"), "紙袋裝")] },
+  // 官方沒有緩衝材的係數，名稱含「緩衝材」的只有組裝用的熱熔膠。
+  { id: "cushioning", label: "緩衝材", terms: ["緩衝材"], selectors: [excluding(fp("緩衝材"), "熱熔膠")] },
   { id: "cable", label: "電線電纜", terms: ["電線", "電纜"], selectors: [excluding(fp("電線"), "電線電纜用")] },
   { id: "refrigerant", label: "冷媒", terms: ["冷媒", "冷氣", "空調", "冰水主機", "冰水機", "冷凍", "refrigerant", "air conditioning"], selectors: [{ category: "refrigerant" }] },
   // 不用「焚化」當 selector：官方的焚化處理服務名稱都含「廢棄物」，而含「焚化」的另一筆是鹽酸（廢液焚化回收法），是化學品。
@@ -370,6 +386,8 @@ const NOT_TERMS = [
   "尿素水", "車用尿素", "咖啡豆", "咖啡粉", "咖啡菇", "coffee bean",
   "電腦設備", "桌上型電腦", "電腦主機", "電腦螢幕", "電腦周邊",
   "太陽能電池", "矽電池",
+  // 「紙袋裝水泥」說的是包裝方式，不是紙袋。
+  "竹醋液", "紙袋裝",
   ...Object.values(LOOKALIKES).flat(),
 ];
 
