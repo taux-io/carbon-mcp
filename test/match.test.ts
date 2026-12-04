@@ -1232,3 +1232,29 @@ describe("canned drinks are only beer; bottled drinks are the PET-bottled ones; 
     if (!can.ok) expect(can.error.message).toContain("官方沒有鋁罐");
   });
 });
+
+describe("packaged coffee has no factor; canned tea and juice share the canned-drink explanation", () => {
+  const noCandidates = async (d: string, ...phrases: string[]) => {
+    const r = await matchActivity(db, { description: d });
+    expect(r.ok, d).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code, d).toBe("no_candidates");
+    for (const p of phrases) expect(r.error.message, d).toContain(p);
+  };
+
+  it("finds nothing for canned, bottled or instant coffee and says only a cup of black coffee is listed", async () => {
+    for (const d of ["罐裝咖啡", "咖啡罐", "瓶裝咖啡", "即溶咖啡", "罐裝黑咖啡", "瓶裝黑咖啡"]) {
+      await noCandidates(d, "以杯計的黑咖啡", "罐裝、瓶裝或即溶咖啡", "台灣啤酒");
+    }
+  });
+
+  it("explains canned tea, milk tea and juice with the canned-drink note", async () => {
+    for (const d of ["罐裝茶", "罐裝奶茶", "罐裝果汁"]) await noCandidates(d, "官方沒有非酒精罐裝飲料");
+  });
+
+  it("keeps coffee, coffee beans and canned drinks as they were", async () => {
+    for (const d of ["咖啡", "美式咖啡"]) expect(names(await match(d)), d).toEqual(["黑咖啡"]);
+    await noCandidates("咖啡豆");
+    await noCandidates("罐裝飲料", "官方沒有非酒精罐裝飲料");
+  });
+});
