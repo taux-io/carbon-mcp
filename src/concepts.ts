@@ -325,9 +325,23 @@ export const CONCEPTS: Concept[] = [
   // 官方的飲料只有可樂、柳橙汁、鋁箔包茶飲與豆漿，都以件數計。瓶裝水與酒類各有自己的說法，不放在這裡；鋁箔包裝的還有沐浴乳。
   // 「鋁箔包」說的是鋁箔包飲料，不是鋁材：不收它，單一個「鋁」會把它對到鋁錠。
   {
-    id: "beverage", label: "飲料", terms: ["飲料", "飲品", "果汁", "beverage", "soft drink", "juice", "鋁箔包", "鋁箔包裝", "鋁箔包飲料"],
-    selectors: [named("可樂"), named("柳橙汁", "果汁", "juice"), excluding(named("鋁箔包裝", "鋁箔包"), "沐浴乳")],
+    id: "beverage", label: "飲料",
+    terms: ["飲料", "飲品", "果汁", "beverage", "soft drink", "juice", "鋁箔包", "鋁箔包裝", "鋁箔包飲料", "瓶裝飲料", "寶特瓶飲料"],
+    selectors: [
+      named("可樂"), named("柳橙汁", "果汁", "juice"), excluding(named("鋁箔包裝", "鋁箔包"), "沐浴乳"),
+      // 瓶裝飲料只取寶特瓶裝的；瓶裝水與瓶裝啤酒各有自己的說法。
+      specific("寶特瓶裝", "瓶裝飲料", "寶特瓶飲料"),
+    ],
   },
+  // 官方名稱含「罐裝」的只有台灣啤酒，沒有非酒精的罐裝飲料；不拿啤酒代替。說法比「飲料」「鋁罐」長，先佔住字。
+  {
+    id: "canned-drink", label: "罐裝飲料", terms: ["罐裝飲料", "飲料罐", "鋁罐飲料", "鋁罐裝飲料"],
+    selectors: [excluding(fp("罐裝"), "啤酒")],
+    noFactor: "官方沒有非酒精罐裝飲料的係數：名稱含「罐裝」的只有台灣啤酒（以罐、箱、組計）。要查罐裝啤酒，請寫「罐裝啤酒」。",
+  },
+  // 單說「啤酒」由直接搜尋列出全部；說了罐裝或瓶裝才分開。「鋁罐裝啤酒」比鋁罐的說法長，不會被當成鋁罐。
+  { id: "canned-beer", label: "罐裝啤酒", terms: ["罐裝啤酒", "啤酒罐", "鋁罐裝啤酒", "鋁罐啤酒"], selectors: [excluding(fp("啤酒"), "瓶裝")] },
+  { id: "bottled-beer", label: "瓶裝啤酒", terms: ["瓶裝啤酒"], selectors: [excluding(fp("啤酒"), "罐裝")] },
   // 官方名稱含「鋁箔」的全是鋁箔包飲料與沐浴乳（以件數計），沒有鋁箔材料本身；鋁箔也不是鋁錠。
   {
     id: "foil", label: "鋁箔", terms: ["鋁箔", "鋁箔紙", "aluminium foil", "aluminum foil"],

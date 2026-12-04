@@ -205,6 +205,8 @@ const CFP_FIXTURE = [
   cfp("再生料-廢鋁容器-鋁錠", "1.19", "公斤(kg)"),
   cfp("再生料-廢鋁容器-鋁錠（含容器廢棄階段）", "1.23", "公斤(kg)"),
   cfp("經典台灣啤酒(330 ml，紙箱24罐裝)", "0.21", "罐"),
+  cfp("金牌台灣啤酒(330 ml，收縮膜6罐裝)", "0.22", "罐"),
+  cfp("金牌台灣啤酒(600 ml，紙箱12瓶裝)", "0.5", "瓶"),
 ];
 
 let db: D1Database;
@@ -1100,7 +1102,7 @@ describe("vinegar, rice, drinks, liquor and seasoning; paper bags and cushioning
   });
 
   it("maps liquor to beer and sorghum liquor", async () => {
-    for (const d of ["酒類", "酒水"]) expect(names(await match(d)).sort(), d).toEqual(["經典台灣啤酒(330 ml，紙箱24罐裝)", "經典台灣啤酒(600 ml，玻璃瓶裝)", "高粱酒(58度，600ml)"]);
+    for (const d of ["酒類", "酒水"]) expect(names(await match(d)).sort(), d).toEqual(["經典台灣啤酒(330 ml，紙箱24罐裝)", "經典台灣啤酒(600 ml，玻璃瓶裝)", "金牌台灣啤酒(330 ml，收縮膜6罐裝)", "金牌台灣啤酒(600 ml，紙箱12瓶裝)", "高粱酒(58度，600ml)"]);
   });
 
   it("maps seasoning to soy sauce, vinegar, salt, sugar and miso", async () => {
@@ -1191,6 +1193,42 @@ describe("aluminium cans have no factor; canned goods are beer and waste contain
     expect(al).toContain("鋁錠");
     expect(al).toEqual(expect.arrayContaining(CAN_INGOTS));
     expect(names(await match("飲料", { limit: 25 }))).not.toContain("經典台灣啤酒(330 ml，紙箱24罐裝)");
-    expect(names(await match("啤酒", { limit: 25 })).sort()).toEqual(["經典台灣啤酒(330 ml，紙箱24罐裝)", "經典台灣啤酒(600 ml，玻璃瓶裝)"]);
+    expect(names(await match("啤酒", { limit: 25 })).sort()).toEqual(["經典台灣啤酒(330 ml，紙箱24罐裝)", "經典台灣啤酒(600 ml，玻璃瓶裝)", "金牌台灣啤酒(330 ml，收縮膜6罐裝)", "金牌台灣啤酒(600 ml，紙箱12瓶裝)"]);
+  });
+});
+
+describe("canned drinks are only beer; bottled drinks are the PET-bottled ones; canned and bottled beer", () => {
+  const CANNED_BEER = ["經典台灣啤酒(330 ml，紙箱24罐裝)", "金牌台灣啤酒(330 ml，收縮膜6罐裝)"].sort();
+  const BOTTLED_BEER = ["經典台灣啤酒(600 ml，玻璃瓶裝)", "金牌台灣啤酒(600 ml，紙箱12瓶裝)"].sort();
+  const PET_DRINKS = ["可樂(寶特瓶裝，600ml)", "柳橙汁(寶特瓶裝，450ml)"].sort();
+
+  it("finds nothing for canned drinks and says the only canned products are Taiwan beer", async () => {
+    for (const d of ["罐裝飲料", "飲料罐", "鋁罐飲料", "鋁罐裝飲料"]) {
+      const r = await matchActivity(db, { description: d });
+      expect(r.ok, d).toBe(false);
+      if (r.ok) continue;
+      expect(r.error.code, d).toBe("no_candidates");
+      expect(r.error.message, d).toContain("官方沒有非酒精罐裝飲料");
+      expect(r.error.message, d).toContain("台灣啤酒");
+    }
+  });
+
+  it("maps bottled drinks to the PET-bottled drinks only, not foil packs, water or beer", async () => {
+    for (const d of ["瓶裝飲料", "寶特瓶飲料"]) expect(names(await match(d, { limit: 25 })).sort(), d).toEqual(PET_DRINKS);
+  });
+
+  it("maps canned beer to the canned Taiwan beer and bottled beer to the 600 ml bottles", async () => {
+    for (const d of ["罐裝啤酒", "啤酒罐", "鋁罐裝啤酒"]) expect(names(await match(d, { limit: 25 })).sort(), d).toEqual(CANNED_BEER);
+    expect(names(await match("瓶裝啤酒", { limit: 25 })).sort()).toEqual(BOTTLED_BEER);
+  });
+
+  it("keeps drinks, beer and aluminium cans as they were", async () => {
+    const drinks = names(await match("飲料", { limit: 25 }));
+    expect(drinks).toEqual(expect.arrayContaining([...PET_DRINKS, "奶茶(250ml，鋁箔包裝)"]));
+    for (const b of [...CANNED_BEER, ...BOTTLED_BEER]) expect(drinks).not.toContain(b);
+    expect(names(await match("啤酒", { limit: 25 })).sort()).toEqual([...CANNED_BEER, ...BOTTLED_BEER].sort());
+    const can = await matchActivity(db, { description: "鋁罐" });
+    expect(can.ok).toBe(false);
+    if (!can.ok) expect(can.error.message).toContain("官方沒有鋁罐");
   });
 });
