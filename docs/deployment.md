@@ -112,9 +112,10 @@ taux.io zone 是 Free 方案，只能有一條限流規則，時間窗與封鎖�
 
 ## 每日檢查
 
-`.github/workflows/production-check.yml` 每天台灣時間 04:15（排在 03:30 的資料同步之後）跑三個檢查，前兩個對 `https://carbon.taux.io`：
+`.github/workflows/production-check.yml` 每天台灣時間 04:15（排在 03:30 的資料同步之後）跑四個檢查，前三個對 `https://carbon.taux.io`：
 
 - `npm run check-concepts`：用詞對照表（`src/concepts.ts`）的每個字在即時資料裡都還找得到係數。環境部改了係數名稱時，這裡會先發現。
+- `npm run check-unit-review`：`src/data/cfp-unit-review.ts` 清單裡單位疑似錯誤的係數仍在現行資料中，而且只供查詢。找不到多半是環境部已更正，請重新檢查並更新清單。清單改動要等部署後下一次同步才生效，部署當下跑會失敗。
 - `npm run smoke`：網頁、MCP 兩個協定版本、REST 計算與同步狀態。
 - `npm run check-registry`：官方 MCP Registry 上的條目，名稱、連線位址與版本是否仍與 `server.json` 一致。連線位址不一致而又不是自己改的，視為條目被竄改；只有版本不同，多半是發布 workflow 還在等核准。
 

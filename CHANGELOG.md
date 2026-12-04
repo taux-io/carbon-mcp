@@ -2,6 +2,17 @@
 
 對外行為有變的才記在這裡：MCP 工具、REST 路由、收錄的係數、計算規則。
 
+## 0.4.25（2026-12-04）
+
+修改
+
+- 環境部 `CFP_P_02` 裡 6 筆單位疑似錯誤的係數改為只能查、不能算，並在使用限制附上說明；數值與單位照官方寫法保留。這 6 筆是台灣糖業小港廠 2022 年的精製二砂(25公斤)、精製細砂(25公斤)、精製特砂(25公斤)、精製特砂(50公斤)（官方標每公斤 28.9 或 57.7，數值疑似為每包的量），以及特製液糖(20公噸)、轉化液糖(20公噸)（官方標每公噸 23,800，數值疑似為每批 20 公噸的量）。
+  - `calculate_emissions`、`calculate_batch`、`compare_emissions`、`build_inventory` 用到它們時回 `not_calculable`。
+  - `search_emission_factors` 照舊列出，`calculability` 為 `lookup_only`；說明不在搜尋列表裡，在 `get_emission_factor` 的使用限制、`match_activity` 候選的適用條件與計算錯誤的 `usage_notes` 裡。
+  - `match_activity` 照舊列出，標為只能查，排在可計算的候選之後。
+  - 部署後下一次資料同步（台灣時間 03:30）生效，係數加一個版本；用 `factor_version` 指定舊版本仍可重現過去的計算。
+  - 清單在 `src/data/cfp-unit-review.ts`，只收官方資料本身就能證明有問題的紀錄；官方更正數值或單位後自動不再套用。
+
 ## 0.4.24（2026-12-04）
 
 新增

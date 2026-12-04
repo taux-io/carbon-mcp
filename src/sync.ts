@@ -8,6 +8,7 @@
  */
 import Big from "big.js";
 
+import { CFP_UNIT_REVIEW } from "./data/cfp-unit-review";
 import { DOCUMENTS, FACTORS, SOURCES } from "./data/reviewed";
 import { finishJob, startJob, upsertFactors, upsertSources, type JobOutcome } from "./store";
 import type { Factor } from "./types";
@@ -201,6 +202,8 @@ export async function cfpToFactor(record: CfpRecord, ambiguous = false): Promise
   if (!/^\d+(\.\d+)?$/.test(coe)) throw new Error(`「${name}」的碳足跡數值不是數字：${coe || "（空白）"}`);
   const announcementYear = /^\d{4}$/.test(year) ? Number(year) : /^\d{2,3}$/.test(year) ? Number(year) + 1911 : null;
   const normalized = normalizeDeclaredUnit(unit);
+  // 單位疑似錯誤、經人工審核的紀錄：數值照官方保留，只是不提供計算。見 data/cfp-unit-review.ts。
+  const review = CFP_UNIT_REVIEW.find((e) => e.name === name && e.unit === unit && e.department === department && e.year === year && e.value === coe);
   return {
     // 數值也進雜湊：來源沒有 ID，而且有同名同單位同年份、數值不同的紀錄，只有加上數值才分得開。
     // 代價是官方更正數值時，會表現為舊係數撤回、新係數出現，而不是同一筆係數的新版本。
@@ -231,11 +234,12 @@ export async function cfpToFactor(record: CfpRecord, ambiguous = false): Promise
     boundary_basis: null,
     methodology: "經環境部審查通過之碳足跡排放係數。",
     gwp_version: null,
-    calculability: normalized && !ambiguous ? "direct" : "lookup_only",
+    calculability: normalized && !ambiguous && !review ? "direct" : "lookup_only",
     usage_notes: [
       "這是產品碳足跡係數，不代表適合直接用於組織溫室氣體盤查，也不可與組織盤查的結果相加。",
       "「公告年份」不是係數的適用年度。",
       ...(normalized ? [] : [`宣告單位「${unit}」是以產品件數計或無法對應到標準單位，僅供查詢。`]),
+      ...(review ? [review.note] : []),
       ...(ambiguous ? ["官方資料中有其他紀錄與這筆的名稱、單位、發布單位、公告年份完全相同而數值不同，來源沒有提供區分依據，所以僅供查詢。"] : []),
     ],
     source_url: "https://data.moenv.gov.tw/dataset/detail/CFP_P_02",

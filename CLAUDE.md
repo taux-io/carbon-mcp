@@ -41,6 +41,7 @@ npm run check-rate-limit                   # 確認正式環境的限流有在�
 - `src/store.ts`：D1 存取。上半部是寫入（只有排程會呼叫），下半部是查詢。
 - `src/sync.ts`：排程工作。
 - `src/data/reviewed.ts`：人工審核後匯入的官方數值。
+- `src/data/cfp-unit-review.ts`：單位疑似錯誤、經人工審核的 `CFP_P_02` 紀錄清單；同步時改為只供查詢，數值不動。
 - `src/site.ts`：首頁（繁中、英、日）、工具說明、API 文件、`llms.txt`、SEO。模組載入時算一次的字串模板。
 
 ## 不可違反的規則
@@ -69,7 +70,7 @@ npm run check-rate-limit                   # 確認正式環境的限流有在�
 
 能源署的開放資料 CSV 只用來交叉檢查（`crossCheckElectricity`）：與已審核數值不一致時標記 `review_needed`，不寫係數。原因是 CSV 只有公用售電業的數值，114 年度起盤查要用的 0.466 只在 PDF 裡。
 
-`CFP_P_02` 沒有紀錄 ID，而且有少數紀錄的名稱、單位、發布單位、公告年份相同而數值不同（2026-11-13 實測：1,188 筆中 13 組）。所以 `cfpToFactor` 的 ID 是這四個欄位加上數值的雜湊；官方更正數值時會表現為舊係數撤回（`status = withdrawn`，不刪除）、新係數出現。無法區分的紀錄與以件數計的單位（包、瓶、片）標為 `lookup_only`。
+`CFP_P_02` 沒有紀錄 ID，而且有少數紀錄的名稱、單位、發布單位、公告年份相同而數值不同（2026-11-13 實測：1,188 筆中 13 組）。所以 `cfpToFactor` 的 ID 是這四個欄位加上數值的雜湊；官方更正數值時會表現為舊係數撤回（`status = withdrawn`，不刪除）、新係數出現。無法區分的紀錄、以件數計的單位（包、瓶、片），以及 `src/data/cfp-unit-review.ts` 清單裡單位疑似錯誤的紀錄標為 `lookup_only`；清單用 ID 雜湊的五個欄位比對，只收官方資料本身能證明有問題的紀錄。
 
 ## 慣例
 
@@ -83,7 +84,7 @@ npm run check-rate-limit                   # 確認正式環境的限流有在�
 
 ## 正式環境的每日檢查
 
-`.github/workflows/production-check.yml` 每天對正式環境跑 `check-concepts` 與 `smoke`，並比對官方 MCP Registry 的條目，含版本（`check-registry`），失敗時開標籤為 `production-check` 的 issue，恢復後自動關閉。改 `src/concepts.ts` 或 `scripts/smoke.mjs`（例如工具數量改變）後，部署完用 `gh workflow run production-check.yml` 跑一次確認。細節見 `docs/deployment.md`。
+`.github/workflows/production-check.yml` 每天對正式環境跑 `check-concepts`、`check-unit-review`（`src/data/cfp-unit-review.ts` 的係數仍只供查詢）與 `smoke`，並比對官方 MCP Registry 的條目，含版本（`check-registry`），失敗時開標籤為 `production-check` 的 issue，恢復後自動關閉。改 `src/concepts.ts` 或 `scripts/smoke.mjs`（例如工具數量改變）後，部署完用 `gh workflow run production-check.yml` 跑一次確認。細節見 `docs/deployment.md`。
 
 ## 發版
 

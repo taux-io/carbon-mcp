@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { FACTORS } from "../src/data/reviewed";
-import { getFactor, latestJobs, listSources, searchFactors } from "../src/store";
-import { updateStatus } from "../src/service";
+import { CFP_UNIT_REVIEW } from "../src/data/cfp-unit-review";
+import { getFactor, latestJobs, listSources, listVersions, searchFactors, upsertFactors } from "../src/store";
+import { calculateOne, updateStatus } from "../src/service";
 import { cfpToFactor, crossCheckElectricity, importReviewed, parseElectricityCsv, syncCarbonFootprint } from "../src/sync";
 import { createTestDb } from "./d1";
 
@@ -263,5 +264,47 @@ describe("carbon footprint sync", () => {
     expect((await getFactor(db, dropped.id))!.status).toBe("withdrawn");
     await syncCarbonFootprint(db, "k", respond(JSON.stringify(many)), NOW);
     expect((await getFactor(db, dropped.id))!.status).toBe("current");
+  });
+});
+
+describe("records with a suspected unit error", () => {
+  const raw = (e: (typeof CFP_UNIT_REVIEW)[number], value = e.value) => ({
+    name: e.name, coe_value: value, unit: e.unit, departmentname: e.department, announcementyear: e.year, scpoe3_iso: "類別4.1", scpoe3_ghg: "類別1",
+  });
+  const twoBag = CFP_UNIT_REVIEW.find((e) => e.name === "精製二砂(25公斤)")!;
+
+  it("lists the six 2022 Taiwan Sugar records, each keyed to the ID its fields hash to", async () => {
+    expect(CFP_UNIT_REVIEW.map((e) => e.name)).toEqual(["精製二砂(25公斤)", "精製細砂(25公斤)", "精製特砂(25公斤)", "精製特砂(50公斤)", "特製液糖(20公噸)", "轉化液糖(20公噸)"]);
+    for (const e of CFP_UNIT_REVIEW) expect((await cfpToFactor(raw(e))).id, e.name).toBe(e.id);
+  });
+
+  it("imports them lookup-only with the explanation, keeping the official value and unit", async () => {
+    const control = { name: "精製特砂(1公噸，太空袋裝)", coe_value: "606.55", unit: "公噸(mt)", departmentname: "台灣糖業公司", announcementyear: "2014" };
+    const r = await syncCarbonFootprint(db, "k", respond(JSON.stringify([...CFP_UNIT_REVIEW.map((e) => raw(e)), control])), NOW);
+    expect(r).toMatchObject({ status: "success", records_ok: 7 });
+    for (const e of CFP_UNIT_REVIEW) {
+      const f = (await getFactor(db, e.id))!;
+      expect([f.value, f.original_unit, f.calculability], e.name).toEqual([e.value, e.unit, "lookup_only"]);
+      expect(f.usage_notes, e.name).toContain(e.note);
+    }
+    const kept = (await searchFactors(db, { query: "太空袋裝", limit: 10, offset: 0 })).items[0];
+    expect([kept.value, kept.calculability]).toEqual(["606.55", "direct"]);
+  });
+
+  it("refuses to calculate with them, adds a version, and still reproduces the earlier directly calculable version", async () => {
+    const f = await cfpToFactor(raw(twoBag));
+    await upsertFactors(db, [{ ...f, calculability: "direct", usage_notes: f.usage_notes.filter((n) => n !== twoBag.note) }], "環境部 CFP_P_02 同步", NOW());
+    await syncCarbonFootprint(db, "k", respond(JSON.stringify([raw(twoBag)])), NOW);
+    expect((await listVersions(db, twoBag.id)).map((v) => [v.version, v.value])).toEqual([[2, "28.9"], [1, "28.9"]]);
+    const now = await calculateOne(db, { factor_id: twoBag.id, quantity: 1000, quantity_unit: "kg" }, NOW());
+    expect(now).toMatchObject({ ok: false, error: { code: "not_calculable" } });
+    const before = await calculateOne(db, { factor_id: twoBag.id, factor_version: 1, quantity: 1000, quantity_unit: "kg" }, NOW());
+    expect(before.ok).toBe(true);
+  });
+
+  it("stops applying once the official value changes", async () => {
+    await syncCarbonFootprint(db, "k", respond(JSON.stringify([raw(twoBag, "1.16")])), NOW);
+    const f = (await searchFactors(db, { query: "精製二砂", limit: 10, offset: 0 })).items[0];
+    expect([f.value, f.calculability]).toEqual(["1.16", "direct"]);
   });
 });
