@@ -202,6 +202,9 @@ const CFP_FIXTURE = [
   cfp("未漂白牛皮紙袋和麻袋用紙", "1", "公斤(kg)"),
   cfp("緩衝材料組裝用熱熔膠", "1", "公斤(kg)"),
   cfp("綠茶（300ml，鋁箔包裝）", "1", "包"),
+  cfp("再生料-廢鋁容器-鋁錠", "1.19", "公斤(kg)"),
+  cfp("再生料-廢鋁容器-鋁錠（含容器廢棄階段）", "1.23", "公斤(kg)"),
+  cfp("經典台灣啤酒(330 ml，紙箱24罐裝)", "0.21", "罐"),
 ];
 
 let db: D1Database;
@@ -1097,7 +1100,7 @@ describe("vinegar, rice, drinks, liquor and seasoning; paper bags and cushioning
   });
 
   it("maps liquor to beer and sorghum liquor", async () => {
-    for (const d of ["酒類", "酒水"]) expect(names(await match(d)).sort(), d).toEqual(["經典台灣啤酒(600 ml，玻璃瓶裝)", "高粱酒(58度，600ml)"]);
+    for (const d of ["酒類", "酒水"]) expect(names(await match(d)).sort(), d).toEqual(["經典台灣啤酒(330 ml，紙箱24罐裝)", "經典台灣啤酒(600 ml，玻璃瓶裝)", "高粱酒(58度，600ml)"]);
   });
 
   it("maps seasoning to soy sauce, vinegar, salt, sugar and miso", async () => {
@@ -1153,5 +1156,41 @@ describe("foil packs are carton drinks, not aluminium; foil itself has no factor
 
   it("still finds the foil-pack body wash when it is named", async () => {
     expect(names(await match("沐浴乳(15ml，鋁箔包裝)", { limit: 25 }))[0]).toBe("沐浴乳(15ml，鋁箔包裝)");
+  });
+});
+
+describe("aluminium cans have no factor; canned goods are beer and waste containers are recycled ingots", () => {
+  const CAN_INGOTS = ["再生料-廢鋁容器-鋁錠", "再生料-廢鋁容器-鋁錠（含容器廢棄階段）"].sort();
+
+  it("finds nothing for aluminium cans and says the official data has no factor for them", async () => {
+    for (const d of ["鋁罐", "鋁罐裝", "易開罐", "鋁容器"]) {
+      const r = await matchActivity(db, { description: d });
+      expect(r.ok, d).toBe(false);
+      if (r.ok) continue;
+      expect(r.error.code, d).toBe("no_candidates");
+      expect(r.error.message, d).toContain("官方沒有鋁罐");
+      expect(r.error.message, d).toContain("台灣啤酒");
+      expect(r.error.message, d).toContain("再生鋁錠");
+    }
+  });
+
+  it("says an aluminium container only appears as the source of recycled ingots", async () => {
+    const r = await matchActivity(db, { description: "鋁容器" });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error.message).toContain("只有回收再生料");
+    expect((r.error.details as { recycled_materials_only?: string[] }).recycled_materials_only?.sort()).toEqual(CAN_INGOTS);
+  });
+
+  it("still lists the recycled ingots from cans when recycled material is asked for", async () => {
+    expect(names(await match("鋁罐再生料", { limit: 25 })).sort()).toEqual(CAN_INGOTS);
+  });
+
+  it("keeps aluminium, drinks and beer as they were", async () => {
+    const al = names(await match("鋁材", { limit: 25 }));
+    expect(al).toContain("鋁錠");
+    expect(al).toEqual(expect.arrayContaining(CAN_INGOTS));
+    expect(names(await match("飲料", { limit: 25 }))).not.toContain("經典台灣啤酒(330 ml，紙箱24罐裝)");
+    expect(names(await match("啤酒", { limit: 25 })).sort()).toEqual(["經典台灣啤酒(330 ml，紙箱24罐裝)", "經典台灣啤酒(600 ml，玻璃瓶裝)"]);
   });
 });

@@ -196,6 +196,13 @@ export const CONCEPTS: Concept[] = [
   },
   // 官方只有水性水泥漆一種油漆。
   { id: "paint", label: "油漆與塗料", terms: ["油漆", "塗料", "水泥漆", "乳膠漆", "噴漆", "paint", "coating"], selectors: footprint("水泥漆") },
+  // 官方沒有鋁罐的係數；說了「再生料」時排除字拿掉，照列回收鋁罐做成的再生鋁錠。
+  // 「鋁容器」直接搜尋會找到這兩筆再生料，由 match.ts 說明只有回收再生料。
+  {
+    id: "aluminium-can", label: "鋁罐", terms: ["鋁罐", "鋁罐裝", "易開罐", "鋁容器", "aluminium can", "aluminum can"],
+    selectors: [excluding(fp("廢鋁容器"), "再生料")],
+    noFactor: "官方沒有鋁罐或空罐本身的係數：名稱含「罐裝」的只有台灣啤酒（以罐、箱計），名稱含「廢鋁容器」的是回收鋁罐做成的再生鋁錠。",
+  },
   // 鋁門窗只取門窗鋁框，不列鋁錠與再生鋁。
   { id: "aluminium-window", label: "門窗鋁框", terms: ["鋁門窗", "鋁窗", "鋁門", "門窗"], selectors: footprint("門窗鋁框") },
   { id: "aluminium", label: "鋁", terms: ["鋁材", "鋁", "aluminium", "aluminum"], selectors: [excluding(fp("鋁"), "鋁箔包裝", "鋁質", "氯化鋁", "氫氧化鋁")] },
