@@ -38,6 +38,8 @@ export interface Concept {
    */
   occasionTerms?: string[];
   selectors: Selector[];
+  /** 官方沒有這項的係數時，查不到要附上的說明（「鋁箔」只有鋁箔包飲料，沒有鋁箔材料本身）。 */
+  noFactor?: string;
 }
 
 const footprint = (...keywords: string[]): Selector[] => keywords.map((keyword) => ({ category: "product_footprint", keyword }));
@@ -314,9 +316,16 @@ export const CONCEPTS: Concept[] = [
   // 官方的米都以品種命名（越光米、良質米、香米），沒有共同的字，只能取名稱含「米」的，再排除糯米醋。不收單一個「米」，會撞到米酒、糯米醋。
   { id: "rice", label: "米", terms: ["白米", "稻米", "食米", "white rice"], selectors: [excluding(fp("米"), "醋")] },
   // 官方的飲料只有可樂、柳橙汁、鋁箔包茶飲與豆漿，都以件數計。瓶裝水與酒類各有自己的說法，不放在這裡；鋁箔包裝的還有沐浴乳。
+  // 「鋁箔包」說的是鋁箔包飲料，不是鋁材：不收它，單一個「鋁」會把它對到鋁錠。
   {
-    id: "beverage", label: "飲料", terms: ["飲料", "飲品", "果汁", "beverage", "soft drink", "juice"],
-    selectors: [named("可樂"), named("柳橙汁", "果汁", "juice"), excluding(fp("鋁箔包裝"), "沐浴乳")],
+    id: "beverage", label: "飲料", terms: ["飲料", "飲品", "果汁", "beverage", "soft drink", "juice", "鋁箔包", "鋁箔包裝", "鋁箔包飲料"],
+    selectors: [named("可樂"), named("柳橙汁", "果汁", "juice"), excluding(named("鋁箔包裝", "鋁箔包"), "沐浴乳")],
+  },
+  // 官方名稱含「鋁箔」的全是鋁箔包飲料與沐浴乳（以件數計），沒有鋁箔材料本身；鋁箔也不是鋁錠。
+  {
+    id: "foil", label: "鋁箔", terms: ["鋁箔", "鋁箔紙", "aluminium foil", "aluminum foil"],
+    selectors: [excluding(fp("鋁箔"), "鋁箔包裝")],
+    noFactor: "官方沒有鋁箔材料本身的係數：名稱含「鋁箔」的都是鋁箔包飲料與沐浴乳（以件數計）。要查鋁箔包飲料，請寫「鋁箔包」。",
   },
   // 不收單一個「酒」：「酒精」是乙醇，「酒粕醋」是醋。
   { id: "liquor", label: "酒類", terms: ["酒類", "酒水", "alcoholic beverage", "liquor"], selectors: footprint("啤酒", "高粱酒") },

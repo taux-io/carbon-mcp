@@ -181,9 +181,10 @@ export async function matchActivity(db: D1Database, p: MatchParams) {
     const recycledNote = recycledOnly.length
       ? `名稱含這段描述的只有回收再生料（例如「${recycledOnly[0]}」），算的是回收後的再生產物，不是這項產品本身。要查再生料，請在描述裡寫「再生料」。`
       : "";
+    const conceptNote = concepts.flatMap((c) => (c.noFactor ? [c.noFactor] : [])).join("");
     return (
       (await notLoaded(db)) ??
-      fail("no_candidates", `${NOT_FOUND_MESSAGE}這段描述對不到任何已收錄的係數。${recycledNote}請改用更具體的品項名稱，或用 search_emission_factors 以關鍵字查詢。`, {
+      fail("no_candidates", `${NOT_FOUND_MESSAGE}這段描述對不到任何已收錄的係數。${conceptNote}${recycledNote}請改用更具體的品項名稱，或用 search_emission_factors 以關鍵字查詢。`, {
         description: p.description,
         ...(recycledOnly.length ? { recycled_materials_only: recycledOnly } : {}),
       })

@@ -201,6 +201,7 @@ const CFP_FIXTURE = [
   cfp("地質改良處理劑(50kg，紙袋裝)", "1", "包"),
   cfp("未漂白牛皮紙袋和麻袋用紙", "1", "公斤(kg)"),
   cfp("緩衝材料組裝用熱熔膠", "1", "公斤(kg)"),
+  cfp("綠茶（300ml，鋁箔包裝）", "1", "包"),
 ];
 
 let db: D1Database;
@@ -1090,7 +1091,7 @@ describe("vinegar, rice, drinks, liquor and seasoning; paper bags and cushioning
 
   it("maps drinks to soft drinks, juice, carton tea and soy milk, not body wash, water or liquor", async () => {
     const n = names(await match("飲料", { limit: 25 })).sort();
-    expect(n).toEqual(["可樂(寶特瓶裝，600ml)", "奶茶(250ml，鋁箔包裝)", "柳橙汁(寶特瓶裝，450ml)", "紅茶(250ml，鋁箔包裝)", "綠茶(250ml，鋁箔包裝)", "豆漿(450ml，鋁箔包裝)"]);
+    expect(n).toEqual(["可樂(寶特瓶裝，600ml)", "奶茶(250ml，鋁箔包裝)", "柳橙汁(寶特瓶裝，450ml)", "紅茶(250ml，鋁箔包裝)", "綠茶(250ml，鋁箔包裝)", "綠茶（300ml，鋁箔包裝）", "豆漿(450ml，鋁箔包裝)"]);
     expect(names(await match("飲品"))).toEqual(expect.arrayContaining(["可樂(寶特瓶裝，600ml)"]));
     expect(names(await match("果汁"))).toEqual(["柳橙汁(寶特瓶裝，450ml)"]);
   });
@@ -1116,5 +1117,41 @@ describe("vinegar, rice, drinks, liquor and seasoning; paper bags and cushioning
   it("finds nothing for cushioning instead of the hot-melt glue used to assemble it", async () => {
     for (const d of ["緩衝材", "緩衝材料"]) await none(d);
     expect(names(await match("緩衝材料組裝用熱熔膠"))).toEqual(["緩衝材料組裝用熱熔膠"]);
+  });
+});
+
+describe("foil packs are carton drinks, not aluminium; foil itself has no factor", () => {
+  const FOIL_DRINKS = ["奶茶(250ml，鋁箔包裝)", "紅茶(250ml，鋁箔包裝)", "綠茶(250ml，鋁箔包裝)", "綠茶（300ml，鋁箔包裝）", "豆漿(450ml，鋁箔包裝)"].sort();
+
+  it("maps foil packs to the foil-pack drinks only, not body wash, aluminium ingots or recycled aluminium", async () => {
+    for (const d of ["鋁箔包", "鋁箔包裝", "鋁箔包飲料"]) {
+      const r = await match(d, { limit: 25 });
+      expect(names(r).sort(), d).toEqual(FOIL_DRINKS);
+      expect(r.matched_concepts, d).toEqual(["飲料"]);
+    }
+  });
+
+  it("finds nothing for foil and says the official data has no factor for foil itself", async () => {
+    for (const d of ["鋁箔", "鋁箔紙"]) {
+      const r = await matchActivity(db, { description: d });
+      expect(r.ok, d).toBe(false);
+      if (r.ok) continue;
+      expect(r.error.code, d).toBe("no_candidates");
+      expect(r.error.message, d).toContain("官方沒有鋁箔材料本身的係數");
+    }
+  });
+
+  it("keeps aluminium, packaging and drinks as they were", async () => {
+    const al = names(await match("鋁材", { limit: 25 }));
+    expect(al).toContain("鋁錠");
+    for (const f of FOIL_DRINKS) expect(al).not.toContain(f);
+    const pack = names(await match("包材", { limit: 25 }));
+    expect(pack).toContain("單層瓦楞紙箱(加權平均)");
+    for (const f of FOIL_DRINKS) expect(pack).not.toContain(f);
+    expect(names(await match("飲料", { limit: 25 }))).not.toContain("沐浴乳(15ml，鋁箔包裝)");
+  });
+
+  it("still finds the foil-pack body wash when it is named", async () => {
+    expect(names(await match("沐浴乳(15ml，鋁箔包裝)", { limit: 25 }))[0]).toBe("沐浴乳(15ml，鋁箔包裝)");
   });
 });
