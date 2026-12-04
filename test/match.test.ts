@@ -207,6 +207,15 @@ const CFP_FIXTURE = [
   cfp("經典台灣啤酒(330 ml，紙箱24罐裝)", "0.21", "罐"),
   cfp("金牌台灣啤酒(330 ml，收縮膜6罐裝)", "0.22", "罐"),
   cfp("金牌台灣啤酒(600 ml，紙箱12瓶裝)", "0.5", "瓶"),
+  cfp("生鐵", "1", "公斤(kg)"),
+  cfp("氧化鐵粉", "1", "公斤(kg)"),
+  cfp("受阻胺光安定劑 (53gal鐵桶包裝)", "1", "公斤(kg)"),
+  cfp("鐵渣(煤灰礦泥拌合料，散裝)", "1", "公斤(kg)"),
+  cfp("再生料-廢鐵容器-碎鐵", "1", "公斤(kg)"),
+  cfp("精製特砂(25公斤)", "1", "包"),
+  cfp("水泥砂漿(1:2)", "1", "立方公尺(m3)"),
+  cfp("混凝土及水泥砂漿用水淬高爐爐碴粉(散裝)", "1", "公斤(kg)"),
+  cfp("再生料-廢玻璃容器-玻璃砂", "1", "公斤(kg)"),
 ];
 
 let db: D1Database;
@@ -1256,5 +1265,51 @@ describe("packaged coffee has no factor; canned tea and juice share the canned-d
     for (const d of ["咖啡", "美式咖啡"]) expect(names(await match(d)), d).toEqual(["黑咖啡"]);
     await noCandidates("咖啡豆");
     await noCandidates("罐裝飲料", "官方沒有非酒精罐裝飲料");
+  });
+});
+
+describe("single characters: steel, iron, pens and sand", () => {
+  const noCandidates = async (d: string, ...phrases: string[]) => {
+    const r = await matchActivity(db, { description: d });
+    expect(r.ok, d).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code, d).toBe("no_candidates");
+    for (const p of phrases) expect(r.error.message, d).toContain(p);
+  };
+  const IRON = ["再生料-廢鐵容器-碎鐵", "生鐵", "馬口鐵", "馬口鐵（鍍錫鋼板）"].sort();
+
+  it("maps steel to the steel concept, same as steel material, without household racks", async () => {
+    const steel = await match("鋼", { limit: 25 });
+    expect(steel.matched_concepts).toEqual(["鋼鐵"]);
+    expect(names(steel).sort()).toEqual(names(await match("鋼材", { limit: 25 })).sort());
+    expect(names(steel)).toContain("鋼板");
+    expect(names(steel)).not.toContain("不鏽鋼衛生紙架(9307S，抽取式)");
+  });
+
+  it("maps iron to iron materials, not railways, drums, slag or iron oxide", async () => {
+    for (const d of ["鐵", "鐵材"]) expect(names(await match(d, { limit: 25 })).sort(), d).toEqual(IRON);
+    // 鐵桶、鐵路、鐵渣、氧化鐵是別的東西的名稱，照直接搜尋列出它們自己，不帶出鐵材。
+    expect(names(await match("鐵桶")).sort()).toEqual(["受阻胺光安定劑 (53gal鐵桶包裝)"]);
+    expect(names(await match("鐵渣"))).toEqual(["鐵渣(煤灰礦泥拌合料，散裝)"]);
+    expect(names(await match("氧化鐵"))).toEqual(["氧化鐵粉"]);
+    expect(names(await match("鐵路", { limit: 25 }))).not.toContain("生鐵");
+  });
+
+  it("finds nothing for pens and says there is no stationery factor", async () => {
+    await noCandidates("筆", "官方沒有文具", "筆記型電腦");
+    expect((await match("電費一筆", { limit: 25 })).matched_concepts).not.toContain("筆");
+  });
+
+  it("finds nothing for sand and gravel and says what the names with sand are", async () => {
+    for (const d of ["砂", "砂石", "河砂"]) await noCandidates(d, "官方沒有砂石", "砂糖", "水泥砂漿", "再生玻璃砂");
+  });
+
+  it("keeps steel material, laptops, sugar, high-speed rail, mortar and named sugar as they were", async () => {
+    expect(names(await match("鋼材", { limit: 25 }))).not.toContain("不鏽鋼衛生紙架(9307S，抽取式)");
+    expect(names(await match("筆電"))).toEqual(["筆記型電腦(11.6吋)"]);
+    expect(names(await match("砂糖"))).toEqual(["蔗糖"]);
+    expect(names(await match("高鐵"))).toEqual(["高速鐵路運輸服務"]);
+    expect(names(await match("水泥砂漿"))).toContain("水泥砂漿(1:2)");
+    expect(names(await match("精製特砂(25公斤)"))).toContain("精製特砂(25公斤)");
   });
 });
