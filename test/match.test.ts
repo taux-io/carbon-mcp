@@ -212,7 +212,19 @@ const CFP_FIXTURE = [
   cfp("受阻胺光安定劑 (53gal鐵桶包裝)", "1", "公斤(kg)"),
   cfp("鐵渣(煤灰礦泥拌合料，散裝)", "1", "公斤(kg)"),
   cfp("再生料-廢鐵容器-碎鐵", "1", "公斤(kg)"),
-  cfp("精製特砂(25公斤)", "1", "包"),
+  // 台糖的砂糖與液糖，數值、單位、發布單位、年份照官方：2022 年那幾筆在單位疑似錯誤的清單裡，同步後只能查。
+  cfp("精製二砂(25公斤)", "28.9", "公斤(kg)", "台灣糖業股份有限公司小港廠", "2022"),
+  cfp("精製二砂(25公斤)", "14.67", "包", "台灣糖業公司", "2014"),
+  cfp("自產二砂(50公斤)", "57.95", "包", "台灣糖業公司", "2014"),
+  cfp("精製特砂(1公噸，太空袋裝)", "606.55", "公噸(mt)", "台灣糖業公司", "2014"),
+  cfp("精製特砂(50公斤)", "29.6", "包", "台灣糖業公司", "2014"),
+  cfp("精製特砂(50公斤)", "57.7", "公斤(kg)", "台灣糖業股份有限公司小港廠", "2022"),
+  cfp("精製特砂(25公斤)", "28.9", "公斤(kg)", "台灣糖業股份有限公司小港廠", "2022"),
+  cfp("精製細砂(25公斤)", "15.47", "包", "台灣糖業公司", "2014"),
+  cfp("精製細砂(25公斤)", "28.9", "公斤(kg)", "台灣糖業股份有限公司小港廠", "2022"),
+  cfp("特製液糖(20公噸)", "7.03", "公噸(mt)", "台灣糖業公司", "2014"),
+  cfp("特製液糖(20公噸)", "23800", "公噸(mt)", "台灣糖業股份有限公司小港廠", "2022"),
+  cfp("轉化液糖(20公噸)", "23800", "公噸(mt)", "台灣糖業股份有限公司小港廠", "2022"),
   cfp("水泥砂漿(1:2)", "1", "立方公尺(m3)"),
   cfp("混凝土及水泥砂漿用水淬高爐爐碴粉(散裝)", "1", "公斤(kg)"),
   cfp("再生料-廢玻璃容器-玻璃砂", "1", "公斤(kg)"),
@@ -768,7 +780,8 @@ describe("food, chemical nicknames and chemicals named inside other chemicals", 
   it("maps chicken, milk, sugar and table salt to the official food names", async () => {
     for (const d of ["雞肉", "雞胸肉", "雞腿"]) expect(await sorted(d), d).toEqual(["白肉雞"]);
     for (const d of ["牛奶", "鮮奶"]) expect(await sorted(d), d).toEqual(["鮮乳"]);
-    for (const d of ["砂糖", "白糖", "二砂"]) expect(await sorted(d), d).toEqual(["蔗糖"]);
+    // 砂糖、白糖、二砂另見 granulated sugar。
+    expect(await sorted("砂糖")).toContain("蔗糖");
     for (const d of ["食鹽", "鹽巴"]) expect(await sorted(d), d).toEqual(["精鹽(食用鹽)"]);
   });
 
@@ -1307,9 +1320,35 @@ describe("single characters: steel, iron, pens and sand", () => {
   it("keeps steel material, laptops, sugar, high-speed rail, mortar and named sugar as they were", async () => {
     expect(names(await match("鋼材", { limit: 25 }))).not.toContain("不鏽鋼衛生紙架(9307S，抽取式)");
     expect(names(await match("筆電"))).toEqual(["筆記型電腦(11.6吋)"]);
-    expect(names(await match("砂糖"))).toEqual(["蔗糖"]);
+    expect(names(await match("砂糖", { limit: 25 }))).toContain("蔗糖");
     expect(names(await match("高鐵"))).toEqual(["高速鐵路運輸服務"]);
     expect(names(await match("水泥砂漿"))).toContain("水泥砂漿(1:2)");
     expect(names(await match("精製特砂(25公斤)"))).toContain("精製特砂(25公斤)");
+  });
+});
+
+describe("granulated sugar", () => {
+  const TSC_SUGAR = ["精製二砂(25公斤)", "精製二砂(25公斤)", "自產二砂(50公斤)", "精製特砂(1公噸，太空袋裝)", "精製特砂(50公斤)", "精製特砂(50公斤)", "精製特砂(25公斤)", "精製細砂(25公斤)", "精製細砂(25公斤)"];
+  const sorted = async (description: string, unit?: string) => names(await match(description, { limit: 25, unit })).sort();
+
+  it("lists sucrose and Taiwan Sugar's refined and raw sugar for 砂糖, 白糖 and sugar", async () => {
+    for (const d of ["砂糖", "白糖", "sugar"]) expect(await sorted(d), d).toEqual(["蔗糖", ...TSC_SUGAR].sort());
+  });
+
+  it("keeps the 2022 records with a suspected unit error lookup-only and ranks the calculable ones first", async () => {
+    const m = await match("砂糖", { unit: "kg", limit: 25 });
+    expect(m.candidates.slice(0, 2).map((c) => [c.factor.name, c.unit_fit])).toEqual([["蔗糖", "compatible"], ["精製特砂(1公噸，太空袋裝)", "convertible"]]);
+    const of2022 = m.candidates.filter((c) => c.factor.announcement_year === 2022);
+    expect(of2022.map((c) => c.unit_fit)).toEqual(Array(4).fill("lookup_only"));
+  });
+
+  it("lists only the three 二砂 records for 二砂", async () => {
+    expect(await sorted("二砂")).toEqual(["精製二砂(25公斤)", "精製二砂(25公斤)", "自產二砂(50公斤)"]);
+  });
+
+  it("keeps 特砂, 細砂 and 液糖 as they were", async () => {
+    expect(await sorted("特砂")).toEqual(["精製特砂(1公噸，太空袋裝)", "精製特砂(25公斤)", "精製特砂(50公斤)", "精製特砂(50公斤)"]);
+    expect(await sorted("細砂")).toEqual(["精製細砂(25公斤)", "精製細砂(25公斤)"]);
+    expect(await sorted("液糖")).toEqual(["特製液糖(20公噸)", "特製液糖(20公噸)", "轉化液糖(20公噸)"]);
   });
 });

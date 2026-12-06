@@ -354,7 +354,9 @@ export const CONCEPTS: Concept[] = [
   // 不收單一個「酒」：「酒精」是乙醇，「酒粕醋」是醋。
   { id: "liquor", label: "酒類", terms: ["酒類", "酒水", "alcoholic beverage", "liquor"], selectors: footprint("啤酒", "高粱酒") },
   { id: "seasoning", label: "調味料", terms: ["調味料", "調味品", "seasoning", "condiment"], selectors: footprint("醬油", "食用醋", "精鹽", "蔗糖", "味噌") },
-  { id: "sugar", label: "蔗糖", terms: ["砂糖", "白糖", "二砂", "sugar"], selectors: footprint("蔗糖") },
+  // 台糖的砂糖叫精製二砂、精製特砂、精製細砂，名稱沒有「蔗糖」。說「二砂」時只取二砂（named 的效果）。
+  // 2022 年那幾筆單位疑似錯誤，在 data/cfp-unit-review.ts 裡只能查，所以可以放心列為候選。
+  { id: "sugar", label: "蔗糖", terms: ["砂糖", "白糖", "二砂", "sugar"], selectors: [...footprint("蔗糖"), named("二砂"), named("特砂"), named("細砂")] },
   { id: "table-salt", label: "食鹽", terms: ["食鹽", "鹽巴", "食用鹽", "table salt"], selectors: footprint("精鹽") },
   {
     id: "tea", label: "茶葉", terms: ["茶葉", "tea leaves"],
