@@ -273,15 +273,25 @@ describe("records with a suspected unit error", () => {
   });
   const twoBag = CFP_UNIT_REVIEW.find((e) => e.name === "精製二砂(25公斤)")!;
 
-  it("lists the six 2022 Taiwan Sugar records, each keyed to the ID its fields hash to", async () => {
-    expect(CFP_UNIT_REVIEW.map((e) => e.name)).toEqual(["精製二砂(25公斤)", "精製細砂(25公斤)", "精製特砂(25公斤)", "精製特砂(50公斤)", "特製液糖(20公噸)", "轉化液糖(20公噸)"]);
+  it("lists the six 2022 Taiwan Sugar records and the two 2015 FDA records, each keyed to the ID its fields hash to", async () => {
+    expect(CFP_UNIT_REVIEW.map((e) => e.name)).toEqual([
+      "精製二砂(25公斤)", "精製細砂(25公斤)", "精製特砂(25公斤)", "精製特砂(50公斤)", "特製液糖(20公噸)", "轉化液糖(20公噸)",
+      "芝麻油", "醬油(高蛋白豆片釀造)",
+    ]);
+    expect(CFP_UNIT_REVIEW.filter((e) => e.department === "衛生福利部食品藥物管理署").map((e) => [e.id, e.value, e.unit, e.year])).toEqual([
+      ["cfp-234c7be35d39ffeb", "614.64", "公斤(kg)", "2015"],
+      ["cfp-837451284fbad1a5", "849.88", "公斤(kg)", "2015"],
+    ]);
     for (const e of CFP_UNIT_REVIEW) expect((await cfpToFactor(raw(e))).id, e.name).toBe(e.id);
   });
 
   it("imports them lookup-only with the explanation, keeping the official value and unit", async () => {
     const control = { name: "精製特砂(1公噸，太空袋裝)", coe_value: "606.55", unit: "公噸(mt)", departmentname: "台灣糖業公司", announcementyear: "2014" };
-    const r = await syncCarbonFootprint(db, "k", respond(JSON.stringify([...CFP_UNIT_REVIEW.map((e) => raw(e)), control])), NOW);
-    expect(r).toMatchObject({ status: "success", records_ok: 7 });
+    const FDA = "衛生福利部食品藥物管理署";
+    const soy = { name: "醬油(黃豆釀造)", coe_value: "1.68", unit: "公斤(kg)", departmentname: FDA, announcementyear: "2015" };
+    const sesame = { name: "芝麻油", coe_value: "1.4", unit: "公斤(kg)", departmentname: "環境部、福壽實業股份有限公司", announcementyear: "2017" };
+    const r = await syncCarbonFootprint(db, "k", respond(JSON.stringify([...CFP_UNIT_REVIEW.map((e) => raw(e)), control, soy, sesame])), NOW);
+    expect(r).toMatchObject({ status: "success", records_ok: CFP_UNIT_REVIEW.length + 3 });
     for (const e of CFP_UNIT_REVIEW) {
       const f = (await getFactor(db, e.id))!;
       expect([f.value, f.original_unit, f.calculability], e.name).toEqual([e.value, e.unit, "lookup_only"]);
@@ -289,6 +299,11 @@ describe("records with a suspected unit error", () => {
     }
     const kept = (await searchFactors(db, { query: "太空袋裝", limit: 10, offset: 0 })).items[0];
     expect([kept.value, kept.calculability]).toEqual(["606.55", "direct"]);
+    // 同名或同一發布單位、但數值正常的係數照舊可以計算。
+    const oils = (await searchFactors(db, { query: "芝麻油", limit: 10, offset: 0 })).items.map((f) => [f.value, f.calculability]).sort();
+    expect(oils).toEqual([["1.4", "direct"], ["614.64", "lookup_only"]]);
+    const sauces = (await searchFactors(db, { query: "醬油", limit: 10, offset: 0 })).items.map((f) => [f.value, f.calculability]).sort();
+    expect(sauces).toEqual([["1.68", "direct"], ["849.88", "lookup_only"]]);
   });
 
   it("refuses to calculate with them, adds a version, and still reproduces the earlier directly calculable version", async () => {
