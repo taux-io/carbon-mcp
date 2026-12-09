@@ -102,7 +102,7 @@ function questionsFor(candidates: StoredFactor[], fits: UnitFit[], yearGiven: bo
   }
   const multiYear = productsAnnouncedInSeveralYears(candidates);
   if (multiYear.length) {
-    q.push(`同一品項有多個公告年份：${multiYear.join("；")}。不同年份是不同次的評估，數值可能差好幾倍，本服務不會代為選擇；請確認要用哪一年的評估。`);
+    q.push(`同一品項有多個公告年份：${multiYear.join("；")}。不同年份是不同次的評估，數值可能不同，本服務不會代為選擇；請確認要用哪一年的評估。`);
   }
   return q;
 }
