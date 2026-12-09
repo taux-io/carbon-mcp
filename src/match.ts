@@ -100,7 +100,44 @@ function questionsFor(candidates: StoredFactor[], fits: UnitFit[], yearGiven: bo
   if (candidates.filter((f) => f.factor_type === "product_carbon_footprint").length > 1) {
     q.push("實際採購或使用的是哪一種品項？名稱相近的產品碳足跡係數可能差異很大，請依品項與發布單位確認。");
   }
+  const multiYear = productsAnnouncedInSeveralYears(candidates);
+  if (multiYear.length) {
+    q.push(`同一品項有多個公告年份：${multiYear.join("；")}。不同年份是不同次的評估，數值可能差好幾倍，本服務不會代為選擇；請確認要用哪一年的評估。`);
+  }
   return q;
+}
+
+/** 同名、同發布單位的產品碳足跡係數，列出各公告年份（新的在前）。發布單位寫法不同就視為不同，照官方不合併。 */
+function productsAnnouncedInSeveralYears(candidates: StoredFactor[]): string[] {
+  const years = new Map<string, { label: string; years: Set<number> }>();
+  for (const f of candidates) {
+    if (f.factor_type !== "product_carbon_footprint" || f.announcement_year === null) continue;
+    const key = `${f.name}\u0000${f.variant}`;
+    const g = years.get(key) ?? years.set(key, { label: `${f.name}（${f.variant}）`, years: new Set() }).get(key)!;
+    g.years.add(f.announcement_year);
+  }
+  return [...years.values()].filter((g) => g.years.size > 1).map((g) => `${g.label}：${[...g.years].sort((a, b) => b - a).join("、")}`);
+}
+
+/**
+ * 同名、同發布單位的產品碳足跡係數有多個公告年份時，新的排前面。產品碳足跡沒有適用年度，
+ * 原本的排序落到 ID 雜湊，等於隨機讓某一年排第一。只在同一組原本佔的位置之間互換，
+ * 所以不會越過單位相符程度（新的只能查的不會排到能計算的前面），也不動其他候選。
+ */
+function newerAnnouncementFirst<T extends { factor: StoredFactor; fit: string }>(items: T[]): T[] {
+  const groups = new Map<string, number[]>();
+  items.forEach((x, i) => {
+    if (x.factor.factor_type !== "product_carbon_footprint") return;
+    const key = `${x.fit}\u0000${x.factor.name}\u0000${x.factor.variant}`;
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(i);
+  });
+  const out = [...items];
+  for (const positions of groups.values()) {
+    if (positions.length < 2) continue;
+    const members = positions.map((i) => items[i]).sort((a, b) => (b.factor.announcement_year ?? 0) - (a.factor.announcement_year ?? 0));
+    positions.forEach((i, j) => (out[i] = members[j]));
+  }
+  return out;
 }
 
 /**
@@ -195,10 +232,12 @@ export async function matchActivity(db: D1Database, p: MatchParams) {
   const { kept, years } = p.year === undefined ? latestPerSource(all.map((x) => x.factor)) : { kept: all.map((x) => x.factor), years: {} };
   const keptIds = new Set(kept.map((f) => f.id));
 
-  const ranked = all
-    .filter((x) => keptIds.has(x.factor.id))
-    .map((x) => ({ ...x, ...unitFit(x.factor, p.unit) }))
-    .sort((a, b) => FIT_ORDER.indexOf(a.fit) - FIT_ORDER.indexOf(b.fit) || a.order - b.order || a.factor.id.localeCompare(b.factor.id));
+  const ranked = newerAnnouncementFirst(
+    all
+      .filter((x) => keptIds.has(x.factor.id))
+      .map((x) => ({ ...x, ...unitFit(x.factor, p.unit) }))
+      .sort((a, b) => FIT_ORDER.indexOf(a.fit) - FIT_ORDER.indexOf(b.fit) || a.order - b.order || a.factor.id.localeCompare(b.factor.id)),
+  );
 
   const limit = Math.min(Math.max(1, p.limit ?? 10), MAX_CANDIDATES);
   const shown = roundRobin(ranked, (x) => x.factor.factor_type, limit);

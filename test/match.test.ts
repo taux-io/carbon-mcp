@@ -228,6 +228,11 @@ const CFP_FIXTURE = [
   cfp("水泥砂漿(1:2)", "1", "立方公尺(m3)"),
   cfp("混凝土及水泥砂漿用水淬高爐爐碴粉(散裝)", "1", "公斤(kg)"),
   cfp("再生料-廢玻璃容器-玻璃砂", "1", "公斤(kg)"),
+  // 中聯資源同名級配料的兩個公告年份，數值照官方，ID 與正式環境相同（雜湊排序是 2016 在前）。
+  cfp("氣冷轉爐石級配料(散裝)", "1.58", "公噸(mt)", "中聯資源股份有限公司", "2016"),
+  cfp("氣冷轉爐石級配料(散裝)", "5.77", "公噸(mt)", "中聯資源股份有限公司", "2022"),
+  cfp("氣冷高爐石級配料(散裝)", "1.69", "公噸(mt)", "中聯資源股份有限公司", "2016"),
+  cfp("氣冷高爐石級配料(散裝)", "4.98", "公噸(mt)", "中聯資源股份有限公司", "2022"),
 ];
 
 let db: D1Database;
@@ -1350,5 +1355,43 @@ describe("granulated sugar", () => {
     expect(await sorted("特砂")).toEqual(["精製特砂(1公噸，太空袋裝)", "精製特砂(25公斤)", "精製特砂(50公斤)", "精製特砂(50公斤)"]);
     expect(await sorted("細砂")).toEqual(["精製細砂(25公斤)", "精製細砂(25公斤)"]);
     expect(await sorted("液糖")).toEqual(["特製液糖(20公噸)", "特製液糖(20公噸)", "轉化液糖(20公噸)"]);
+  });
+});
+
+describe("one product announced in several years", () => {
+  const MULTI = "同一品項有多個公告年份";
+
+  it("lists the newer announcement first for 級配料, without the fixed hash order putting 2016 first", async () => {
+    const m = await match("級配料", { limit: 25 });
+    expect(m.candidates.map((c) => [c.factor.id, c.factor.announcement_year])).toEqual([
+      ["cfp-292d9a13fd15d0ec", 2022],
+      ["cfp-1393abb15f4ea068", 2016],
+      ["cfp-d9551d595edde03c", 2022],
+      ["cfp-a4ac40d9cae0c674", 2016],
+    ]);
+  });
+
+  it("asks which year's assessment to use and lists the years of each product", async () => {
+    for (const unit of [undefined, "t"]) {
+      const q = (await match("級配料", { limit: 25, unit })).questions_to_resolve;
+      const multi = q.filter((x) => x.includes(MULTI));
+      expect(multi, String(unit)).toHaveLength(1);
+      expect(multi[0]).toContain("氣冷轉爐石級配料(散裝)（中聯資源股份有限公司）：2022、2016");
+      expect(multi[0]).toContain("氣冷高爐石級配料(散裝)（中聯資源股份有限公司）：2022、2016");
+      expect(multi[0]).toContain("本服務不會代為選擇");
+    }
+  });
+
+  it("does not ask when the same name comes from different departments or only one year", async () => {
+    // 聚丙烯(PP)：環境部 2015 與經濟部工業局 2013，是不同發布單位，不算同一品項。
+    expect((await match("聚丙烯(PP)", { limit: 25 })).questions_to_resolve.join()).not.toContain(MULTI);
+    // 台糖 2014 與 2022 的發布單位寫法不同（台灣糖業公司、台灣糖業股份有限公司小港廠），照官方視為不同。
+    expect((await match("砂糖", { limit: 25 })).questions_to_resolve.join()).not.toContain(MULTI);
+    expect((await match("鋼板")).questions_to_resolve.join()).not.toContain(MULTI);
+  });
+
+  it("does not let a newer lookup-only record jump ahead of a calculable one", async () => {
+    const m = await match("砂糖", { unit: "kg", limit: 25 });
+    expect(m.candidates.slice(0, 2).map((c) => c.factor.name)).toEqual(["蔗糖", "精製特砂(1公噸，太空袋裝)"]);
   });
 });
