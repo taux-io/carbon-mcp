@@ -250,8 +250,10 @@ export async function searchFactors(db: D1Database, p: SearchParams): Promise<{ 
           tokenBinds.push(`%${t}`, `*${t}[^0-9a-z]*`);
           return "(search_text LIKE ? OR search_text GLOB ?)";
         }
-        tokenBinds.push(`%${t.replace(/[\\%_]/g, "\\$&")}%`);
-        return "search_text LIKE ? ESCAPE '\\'";
+        // 用 instr 不用 LIKE：D1 的 LIKE 樣式上限是 50 bytes，約 16 個中文字的官方全名就會
+        // 「pattern too complex」而回 500。instr 一樣是子字串比對，也不必跳脫 % 與 _。
+        tokenBinds.push(t);
+        return "instr(search_text, ?) > 0";
       })
       .join(" AND ");
     where.push(

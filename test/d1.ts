@@ -32,6 +32,9 @@ class Statement {
 
 export function createTestDb(): D1Database {
   const db = new DatabaseSync(":memory:");
+  // D1 的 LIKE／GLOB 樣式上限是 50 bytes（2026-12-09 在本機與正式環境實測：49 bytes 可以、52 bytes 回
+  // 「LIKE or GLOB pattern too complex」），SQLite 預設是 50000，替身照 D1 設，才測得出長名稱的錯誤。
+  db.limits.likePatternLength = 50;
   const dir = join(fileURLToPath(import.meta.url), "../../migrations");
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
     db.exec(readFileSync(join(dir, file), "utf8"));

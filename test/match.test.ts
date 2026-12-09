@@ -228,6 +228,9 @@ const CFP_FIXTURE = [
   cfp("水泥砂漿(1:2)", "1", "立方公尺(m3)"),
   cfp("混凝土及水泥砂漿用水淬高爐爐碴粉(散裝)", "1", "公斤(kg)"),
   cfp("再生料-廢玻璃容器-玻璃砂", "1", "公斤(kg)"),
+  // 官方全名超過 D1 的 LIKE 樣式上限（50 bytes）；照全名查曾經回 500。
+  cfp("廢(污)水處理服務(羅東地區水資源回收中心)", "0.3", "立方公尺(m3)", "山林水環境工程股份有限公司", "2017"),
+  cfp("廢(污)水處理服務(羅東地區水資源回收中心)", "0.34", "立方公尺(m3)", "山林水環境工程股份有限公司", "2020"),
   // 中聯資源同名級配料的兩個公告年份，數值照官方，ID 與正式環境相同（雜湊排序是 2016 在前）。
   cfp("氣冷轉爐石級配料(散裝)", "1.58", "公噸(mt)", "中聯資源股份有限公司", "2016"),
   cfp("氣冷轉爐石級配料(散裝)", "5.77", "公噸(mt)", "中聯資源股份有限公司", "2022"),
@@ -437,6 +440,7 @@ describe("accommodation, postage and wastewater", () => {
     const fit = Object.fromEntries(m.candidates.map((c) => [c.factor.name, c.unit_fit]));
     expect(fit).toEqual({
       "廢（污）水處理服務（高雄市楠梓污水處理廠）": "compatible",
+      "廢(污)水處理服務(羅東地區水資源回收中心)": "compatible",
       "廢水處理排放服務(南部科學工業園區管理局-台南園區)": "incompatible",
     });
   });
@@ -1393,5 +1397,38 @@ describe("one product announced in several years", () => {
   it("does not let a newer lookup-only record jump ahead of a calculable one", async () => {
     const m = await match("砂糖", { unit: "kg", limit: 25 });
     expect(m.candidates.slice(0, 2).map((c) => c.factor.name)).toEqual(["蔗糖", "精製特砂(1公噸，太空袋裝)"]);
+  });
+});
+
+describe("official names longer than D1's LIKE pattern limit", () => {
+  const LUODONG = "廢(污)水處理服務(羅東地區水資源回收中心)";
+  const NANZI = "廢（污）水處理服務（高雄市楠梓污水處理廠）";
+
+  it("the test database enforces the same 50-byte limit as D1, so these names would fail with LIKE", () => {
+    expect(new TextEncoder().encode(`%${LUODONG}%`).length).toBeGreaterThan(50);
+    expect(new TextEncoder().encode(`%${NANZI}%`).length).toBeGreaterThan(50);
+  });
+
+  it("search_emission_factors finds a record by its full official name", async () => {
+    const r = await search(db, { query: LUODONG });
+    if (!("total" in r)) throw new Error(`expected a search result, got ${JSON.stringify(r)}`);
+    expect(r.total).toBe(2);
+    const n = await search(db, { query: NANZI });
+    if (!("total" in n)) throw new Error(`expected a search result, got ${JSON.stringify(n)}`);
+    expect(n.total).toBe(1);
+  });
+
+  it("match_activity lists both years for the full name, newer first, with the several-years question", async () => {
+    const m = await match(LUODONG, { limit: 25 });
+    expect(m.candidates.map((c) => [c.factor.value, c.factor.announcement_year])).toEqual([["0.34", 2020], ["0.3", 2017]]);
+    expect(m.questions_to_resolve.join()).toContain("同一品項有多個公告年份");
+  });
+
+  it("still treats % and _ in a query as plain characters", async () => {
+    for (const q of ["%", "_", "水處理%"]) {
+      const r = await search(db, { query: q });
+      if (!("total" in r)) throw new Error("expected a search result");
+      expect(r.total, q).toBe(0);
+    }
   });
 });
