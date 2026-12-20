@@ -143,7 +143,7 @@
 
 ## 還沒驗證的事
 
-- 第 48 項的 notes 是否在 2026-12-20 03:30 的排程後出現在正式環境：用 `get_emission_factor` 查 `moenv-ghg-2024-stationary-diesel`，看 `document.notes`。
+- ~~第 48 項的 notes 是否在 2026-12-20 03:30 的排程後出現在正式環境~~：2026-12-20 已確認。`get_emission_factor` 查 `moenv-ghg-2024-stationary-diesel`，`document.notes` 已有 58 筆與 IPCC EFDB 一致的紀錄；係數 `version` 仍是 1，數值（CO2 74100、CH4 3、N2O 0.6 kg/TJ）沒變。
 - 真實 AI 用戶端在對話中的行為（見上面第 1 項）。
 - 實體手機上的版面，以及社群平台對分享圖的預覽。
 - 你自己的 Chrome 視窗顯示 sitemap 的樣子。驗證用的是無頭 Chrome，XML 檢視器是同一套，但那個視窗我沒有看過。
