@@ -287,6 +287,8 @@ Our office air conditioner uses R-32 refrigerant with a 20 kg charge. What are t
 
 兩種情況服務都不會算出數字，Claude 只能回頭問使用者。
 
+2026-12-20 在 0.4.30 用同樣的六次呼叫重跑，數字與錯誤代碼都相同。
+
 #### 住宿：只能查、不能算（0.4.1）
 
 2026-12-03 用同樣的方式（Claude Code 透過 claude.ai 的「Taiwan Carbon Open Data」連接器，正式環境 0.4.1）問「出差住飯店 3 晚，碳排多少」，共兩次工具呼叫。這不是 claude.ai 對話介面裡的實測，Claude 在那裡的措辭可能不同。
